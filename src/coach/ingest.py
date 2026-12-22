@@ -5,7 +5,7 @@ from pathlib import Path
 
 # TODO for now, I will just read the markdown files from data/react-docs/learn only. Will extent to other directories later.
 docs_dir = Path("data/react-docs/learn")
-# docs_dir = Path("data/react-docs/learn/test")  # Test path for testing purposes
+# docs_dir = Path("data/react-docs/test")  # Test path for testing purposes
 
 
 # Step 2.2: Split all the file content into chunks (for now keep one chunk per file, TODO: will later extend this)

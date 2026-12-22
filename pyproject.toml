@@ -7,7 +7,9 @@ authors = [
     { name = "Sandeep Garg", email = "sandeepgarg14319@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "rank-bm25>=0.2.2",
+]
 
 [project.scripts]
 coach = "coach:main"
