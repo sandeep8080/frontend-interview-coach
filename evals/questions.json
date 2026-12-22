@@ -1,0 +1,126 @@
+[
+  {
+    "id": "Q-001",
+    "question": "Why does the useEffect run twice in development mode in React?",
+    "expected_pages": ["https://react.dev/learn/synchronizing-with-effects"],
+    "type": "answerable",
+    "topic": "effects",
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q-002",
+    "question": "What is the difference between useEffect and useLayoutEffect in React?",
+    "expected_pages": [],
+    "type": "answerable",
+    "topic": "effects",
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q-003",
+    "question": "What are custom hooks in React?",
+    "expected_pages": [],
+    "type": "answerable",
+    "topic": "hooks",
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q-004",
+    "question": "What is the difference between controlled and uncontrolled components in React?",
+    "expected_pages": [],
+    "type": "answerable",
+    "topic": "components",
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q-005",
+    "question": "What is the purpose of React's Context API?",
+    "expected_pages": [],
+    "type": "answerable",
+    "topic": "context",
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q-006",
+    "question": "What is the difference between React's useState and useReducer hooks?",
+    "expected_pages": [],
+    "type": "answerable",
+    "topic": "hooks",
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q-007",
+    "question": "What is the difference between React's useMemo and useCallback hooks?",
+    "expected_pages": [],
+    "type": "answerable",
+    "topic": "hooks",
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q-008",
+    "question": "What is the difference between React's useRef and useState hooks?",
+    "expected_pages": [],
+    "type": "answerable",
+    "topic": "hooks",
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q-009",
+    "question": "What is reconciliation in React and how does it work?",
+    "expected_pages": [],
+    "type": "answerable",
+    "topic": "internals",
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q-010",
+    "question": "What is virtual dom & how does it work?",
+    "expected_pages": [],
+    "type": "answerable",
+    "topic": "internals",
+    "difficulty": "medium"
+  },{
+    "id": "Q-011",
+    "question": "What is JSX in React and how does it work?",
+    "expected_pages": ["https://react.dev/learn/javascript-in-jsx-with-curly-braces"],
+    "type": "answerable",
+    "topic": "internals",
+    "difficulty": "easy"
+  },{
+    "id": "Q-012",
+    "question": "What are props & state in React? And the difference between them?",
+    "expected_pages": ["https://react.dev/learn/passing-props-to-a-component"],
+    "type": "answerable",
+    "topic": "components",
+    "difficulty": "easy"
+  },{
+    "id": "Q-013",
+    "question": "What is 'Key' in React & what is its purpose?",
+    "expected_pages": ["https://react.dev/learn/rendering-lists"],
+    "type": "answerable",
+    "topic": "internals",
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q-014",
+    "question": "What are pure components in React?",
+    "expected_pages": ["https://react.dev/learn/keeping-components-pure"],
+    "type": "answerable",
+    "topic": "components",
+    "difficulty": "medium"
+  },{
+    "id": "Q-015",
+    "question": "What is Error boundary in React?",
+    "expected_pages": ["https://react.dev/reference/react/Component#componentdidcatch-caveats"],
+    "type": "answerable",
+    "topic": "components",
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q-016",
+    "question": "How will you optimize performance of a React application?",
+    "expected_pages": ["https://react.dev/learn/build-a-react-app-from-scratch", "https://legacy.reactjs.org/docs/optimizing-performance.html"],
+    "type": "answerable",
+    "topic": "components",
+    "difficulty": "hard"
+  }
+]
