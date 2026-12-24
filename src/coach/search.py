@@ -2,7 +2,7 @@ import json
 
 from rank_bm25 import BM25Okapi
 
-from src.coach.constant import K
+from coach.constant import K
 
 
 def load_chunk_file():
