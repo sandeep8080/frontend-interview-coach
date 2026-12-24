@@ -13,6 +13,8 @@ dependencies = [
 
 [project.scripts]
 coach = "coach:main"
+ingest = "coach.ingest:ingest_main"
+evals = "coach.evals:evals_main"
 
 [build-system]
 requires = ["uv_build>=0.13.16,<0.14.0"]
