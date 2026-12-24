@@ -7,7 +7,7 @@
       "https://react.dev/reference/react/useEffect",
       "https://react.dev/reference/react/StrictMode"
     ],
-    "type": "out-of-scope",
+    "type": "answerable",
     "topic": "effects",
     "difficulty": "medium"
   },
@@ -18,7 +18,7 @@
       "https://react.dev/reference/react/useLayoutEffect",
       "https://react.dev/reference/react/useEffect"
     ],
-    "type": "out-of-scope",
+    "type": "answerable",
     "topic": "effects",
     "difficulty": "medium"
   },
@@ -39,7 +39,7 @@
       "https://react.dev/learn/sharing-state-between-components",
       "https://react.dev/reference/react-dom/components/input"
     ],
-    "type": "out-of-scope",
+    "type": "answerable",
     "topic": "components",
     "difficulty": "medium"
   },
@@ -51,7 +51,7 @@
       "https://react.dev/reference/react/useContext",
       "https://react.dev/reference/react/createContext"
     ],
-    "type": "out-of-scope",
+    "type": "answerable",
     "topic": "context",
     "difficulty": "medium"
   },
@@ -63,7 +63,7 @@
       "https://react.dev/reference/react/useReducer",
       "https://react.dev/reference/react/useState"
     ],
-    "type": "out-of-scope",
+    "type": "answerable",
     "topic": "hooks",
     "difficulty": "medium"
   },
@@ -74,7 +74,7 @@
       "https://react.dev/reference/react/useCallback",
       "https://react.dev/reference/react/useMemo"
     ],
-    "type": "out-of-scope",
+    "type": "answerable",
     "topic": "hooks",
     "difficulty": "medium"
   },
@@ -85,7 +85,7 @@
       "https://react.dev/learn/referencing-values-with-refs",
       "https://react.dev/reference/react/useRef"
     ],
-    "type": "out-of-scope",
+    "type": "answerable",
     "topic": "hooks",
     "difficulty": "medium"
   },
@@ -165,7 +165,7 @@
       "https://react.dev/reference/react/Component",
       "https://react.dev/reference/eslint-plugin-react-hooks/lints/error-boundaries"
     ],
-    "type": "out-of-scope",
+    "type": "answerable",
     "topic": "components",
     "difficulty": "medium"
   },
@@ -179,7 +179,7 @@
       "https://react.dev/reference/react/useCallback",
       "https://react.dev/reference/react/hooks"
     ],
-    "type": "out-of-scope",
+    "type": "answerable",
     "topic": "components",
     "difficulty": "hard"
   }

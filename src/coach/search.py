@@ -1,8 +1,17 @@
 import json
+import re
 
 from rank_bm25 import BM25Okapi
 
 from coach.constant import K
+
+# Extract alphanumeric word tokens, stripping punctuation and whitespace
+TOKEN = re.compile(r"\w+")
+
+
+def tokenize(text: str) -> list[str]:
+    # Lowercase and keep only word characters, so "useEffect?" and "useeffect" are the same token.
+    return TOKEN.findall(text.lower())
 
 
 def load_chunk_file():
@@ -16,8 +25,9 @@ def search_main(query: str, k: int = K):
     chunks = load_chunk_file()
 
     # Step 3.2: Tokenize the chunks to a corpus which can be used to search the query
+    # chunk["heading"] (not .get) so a renamed key fails loudly instead of silently becoming ""
     tokenized_corpus = [
-        f"{chunk.get('title', '')} {chunk['text']}".lower().split()
+        tokenize(f"{chunk['heading'] or ''} {chunk['text'] or ''}")
         for chunk in chunks["chunks"]
     ]
     # print(tokenized_corpus)
@@ -26,7 +36,7 @@ def search_main(query: str, k: int = K):
     bm25 = BM25Okapi(tokenized_corpus)
 
     # Step 3.4: Get the search query/keyword & tokenize that as well
-    tokenized_query = query.lower().split()
+    tokenized_query = tokenize(query)
 
     # Step 3.5: Use the BM25 algo to find the best match
     best_chunks = bm25.get_top_n(tokenized_query, chunks["chunks"], k)

@@ -9,17 +9,20 @@ from coach.constant import CHUNKER_VERSION, DOCS_SCOPE
 docs_dir = Path(f"data/{DOCS_SCOPE}")
 
 
-# Step 2.2: Split all the file content into chunks (for now keep one chunk per file, TODO: will later extend this)
+FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
+
+
+# Step 2.2: Split all the file content into chunks (v0: one chunk per file, holding the WHOLE page)
 def split_markdown_into_chunks_str(content):
-    # 1: Extract the title and intro from the markdown content
-    title_match = re.search(r"^---\s*\ntitle:\s*(.+?)\n---", content, re.MULTILINE)
-    title = title_match.group(1).strip() if title_match else None
+    # 1: Extract the title from the frontmatter, without the quotes around it
+    title_match = re.search(r"^title:\s*(.+?)\s*$", content, re.MULTILINE)
+    title = title_match.group(1).strip().strip("'\"") if title_match else None
 
-    # 2. Extract the <Intro> tag content (re.DOTALL allows matching across multiple lines)
-    intro_match = re.search(r"<Intro>(.*?)</Intro>", content, re.DOTALL)
-    intro = intro_match.group(1).strip() if intro_match else None
+    # 2. The chunk text is the whole page minus the frontmatter.
+    #    v0 keeps MDX tags and code blocks; deciding what to clean is a later step.
+    text = FRONTMATTER.sub("", content, count=1).strip()
 
-    return {"heading": title, "text": intro}
+    return {"heading": title, "text": text}
 
 
 # Step 2: Turn the docs into chunks

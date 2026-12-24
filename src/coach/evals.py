@@ -14,32 +14,45 @@ from coach.search import search_main
 RUN_ID = f"{datetime.now(UTC).strftime('%Y-%m-%d_%H-%M-%S')}__{SEARCH_METHOD}_{CHUNKER_VERSION}"
 
 
+# "learn" when DOCS_SCOPE is "react-docs/learn": the part of react.dev we have ingested
+SCOPE = DOCS_SCOPE.split("react-docs/")[-1]
+
+
+def page_path(url):
+    return url.split("react.dev/")[-1].strip("/")
+
+
 def get_evals():
-    with open("evals/questions_e1.json", "r", encoding="UTF-8") as f:
+    with open(f"evals/questions_{EVALS_VERSION}.json", "r", encoding="UTF-8") as f:
         questions = json.load(f)
-        # TODO For now filter out the out-of-scope questions
-        filtered_list = []
-        for item in questions:
-            if item["type"] != "out-of-scope":
-                filtered_list.append(item)
-        return filtered_list
+
+    evaluated = []
+    for item in questions:
+        # "out-of-scope" means the docs can't answer it: those are refusal tests for Step 8
+        if item["type"] != "answerable":
+            continue
+        # Only pages inside the ingested folder can be found right now
+        in_scope_pages = [
+            url
+            for url in item["expected_pages"]
+            if page_path(url).startswith(SCOPE + "/")
+        ]
+        if in_scope_pages:
+            evaluated.append({**item, "in_scope_pages": in_scope_pages})
+    return evaluated
 
 
 # Function to find the total number of relevant items from the search
 def total_relevant_items_from_search(actual_result, search_result):
     target_subpaths = {url.split("react.dev/")[-1].strip("/") for url in actual_result}
 
-    matched_chunks = [
-        item
+    # A set of pages, so several chunks from one page (chunker v1) count once
+    retrieved_pages = {
+        item["file_path"].split("react-docs/")[-1].removesuffix(".md").strip("/")
         for item in search_result
-        if item.get("file_path", "")
-        .split("react-docs/")[-1]
-        .removesuffix(".md")
-        .strip("/")
-        in target_subpaths
-    ]
+    }
 
-    return len(matched_chunks)
+    return len(retrieved_pages & target_subpaths)
 
 
 def cal_recall(actual_results, search_results):
@@ -78,7 +91,7 @@ def avg_metrics(data):
     return {
         "avg_hit_score": total_hit_score / len(data),
         "avg_recall_score": total_recall_score / len(data),
-        "total_mrr_score": total_mrr_score / len(data),
+        "avg_mrr_score": total_mrr_score / len(data),
     }
 
 
@@ -101,9 +114,10 @@ def evals_main():
         searched_chunks = search_main(question["question"])
 
         # we are cal recall@k, hit@k & MRR@k metrics
-        recall_score = cal_recall(question["expected_pages"], searched_chunks)
+        # Score against the pages that can actually be found in the ingested docs
+        recall_score = cal_recall(question["in_scope_pages"], searched_chunks)
         data = first_correct_item_from_search(
-            question["expected_pages"], searched_chunks
+            question["in_scope_pages"], searched_chunks
         )
         hit_score = data["found"]
         mrr_score = 1 / data["position"] if data["position"] else 0
@@ -111,6 +125,7 @@ def evals_main():
         metric_payload = {
             "question_id": question["id"],
             "expected_pages": question["expected_pages"],
+            "in_scope_pages": question["in_scope_pages"],
             "retrieved": searched_chunks,
             "first_hit_position": data["position"],
             "eval_metrics": {
