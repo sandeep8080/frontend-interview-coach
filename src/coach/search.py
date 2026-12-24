@@ -2,7 +2,7 @@ import json
 
 from rank_bm25 import BM25Okapi
 
-# Stage 3: Search the query (keyword) from the chunks.json file and return the relevant chunks
+from src.coach.constant import K
 
 
 def load_chunk_file():
@@ -10,7 +10,8 @@ def load_chunk_file():
         return json.load(f)
 
 
-def search_main(query: str, n: int = 5):
+# Stage 3: Search the query (keyword) from the chunks.json file and return the relevant chunks
+def search_main(query: str, k: int = K):
     # Step 3.1: Load the chunks.json file
     chunks = load_chunk_file()
 
@@ -28,12 +29,14 @@ def search_main(query: str, n: int = 5):
     tokenized_query = query.lower().split()
 
     # Step 3.5: Use the BM25 algo to find the best match
-    best_chunks = bm25.get_top_n(tokenized_query, chunks["chunks"], n)
+    best_chunks = bm25.get_top_n(tokenized_query, chunks["chunks"], k)
     return best_chunks
 
 
 if __name__ == "__main__":
-    print("###### -------- Running the script in terminal")
+    print("\n" + "=" * 100)
+    print("🚀 Running the search script in terminal")
+    print("=" * 100)
     mock_query = "What is useEffect?"
     search_chunks = search_main(mock_query)
 
