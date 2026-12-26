@@ -3,7 +3,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from coach.constant import CHUNKER_VERSION, DOCS_SCOPE, TEST_DOCS_SCOPE
+from coach.constant import CHUNKER_VERSION, DOCS_SCOPE
 
 # TODO for now, I will just read the markdown files from data/react-docs/learn only. Will extent to other directories later.
 docs_dir = Path(f"data/{DOCS_SCOPE}")
@@ -13,6 +13,13 @@ FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
 # Removes 1 to 6 '#' characters and trailing spaces at the start of any line
 CLEAN_HEADINGS = re.compile(r"^#{1,6}\s*", flags=re.MULTILINE)
+
+# Removes the anchor marker at the end of react.dev headings, e.g. "{/*use-cases-for-context*/}"
+HEADING_ANCHOR = re.compile(r"\s*\{/\*.*?\*/\}\s*$")
+
+
+def clean_heading(line: str) -> str:
+    return HEADING_ANCHOR.sub("", CLEAN_HEADINGS.sub("", line, count=1)).strip()
 
 
 def split_mdx_by_h2_headings(mdx_test: str):
@@ -24,7 +31,7 @@ def split_mdx_by_h2_headings(mdx_test: str):
         if line.startswith("## "):
             split_chunks.append(
                 {
-                    "sub_heading": CLEAN_HEADINGS.sub("", sub_heading, count=1).strip(),
+                    "sub_heading": clean_heading(sub_heading),
                     "text": "\n".join(currentLines),
                 }
             )
@@ -35,21 +42,21 @@ def split_mdx_by_h2_headings(mdx_test: str):
 
     split_chunks.append(
         {
-            "sub_heading": CLEAN_HEADINGS.sub("", sub_heading, count=1).strip(),
+            "sub_heading": clean_heading(sub_heading),
             "text": "\n".join(currentLines),
         }
     )
     return split_chunks
 
 
-# Step 2.2: Split all the file content into chunks (v0: one chunk per file, holding the WHOLE page)
+# Step 2.2: Split each file into chunks at its h2 headings (chunker v1, see D-003)
 def split_markdown_into_chunks_str(content: str):
     # 1: Extract the title from the frontmatter, without the quotes around it
     title_match = re.search(r"^title:\s*(.+?)\s*$", content, re.MULTILINE)
     title = title_match.group(1).strip().strip("'\"") if title_match else None
 
-    # 2. The chunk text is the whole page minus the frontmatter.
-    # v0 keeps MDX tags and code blocks; deciding what to clean is a later step.
+    # 2. Drop the frontmatter, then split at h2 headings.
+    # MDX tags and code blocks are kept for now; cleaning them is v2 chunking work.
     text = FRONTMATTER.sub("", content, count=1).strip()
 
     chunks = split_mdx_by_h2_headings(text)
