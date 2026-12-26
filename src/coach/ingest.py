@@ -36,7 +36,7 @@ def split_mdx_by_h2_headings(mdx_test: str):
     split_chunks.append(
         {
             "sub_heading": CLEAN_HEADINGS.sub("", sub_heading, count=1).strip(),
-            "text": " .".join(currentLines),
+            "text": "\n".join(currentLines),
         }
     )
     return split_chunks

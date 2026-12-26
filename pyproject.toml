@@ -1,7 +1,6 @@
 [project]
 name = "coach"
 version = "0.1.0"
-description = "Add your description here"
 readme = "README.md"
 authors = [
     { name = "Sandeep Garg", email = "sandeepgarg14319@gmail.com" }
