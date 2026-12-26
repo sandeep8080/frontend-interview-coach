@@ -36,6 +36,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1. Epsilon 0 | `2026-12-26_16-53-32__bm25_v1` | 0.846 | 0.718 | 0.667 | Improve all the metrics |
 | 2. Remove common words from tokenize corpus | `2026-12-26_17-11-57__bm25_v1` | 0.769 | 0.769| 0.615| Improve the metrics by less than option 1 |
+| 3. BM25plus | `2026-12-26_17-18-21__bm25_v1` | 0.846 | 0.718 | 0.647 | Improve the metrics from option 2 and identical to option 1 |
 
 **Decision:**
 **Rejected:**

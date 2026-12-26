@@ -1,7 +1,7 @@
 import json
 import re
 
-from rank_bm25 import BM25Okapi
+from rank_bm25 import BM25Okapi, BM25Plus
 
 from coach.constant import K
 
@@ -11,11 +11,11 @@ TOKEN = re.compile(r"\w+")
 
 def tokenize(text: str) -> list[str]:
     # Lowercase and keep only word characters, so "useEffect?" and "useeffect" are the same token.
-    lowercase_text = text.lower()
-    common_words = ["all", "the", "in", "is", "what", "how"]
-    pattern = r"\b(?:" + "|".join(map(re.escape, common_words)) + r")\b\s*"
-    compiled_text = re.sub(pattern, "", lowercase_text)
-    return TOKEN.findall(compiled_text)
+    # lowercase_text = text.lower()
+    # common_words = ["all", "the", "in", "is", "what", "how"]
+    # pattern = r"\b(?:" + "|".join(map(re.escape, common_words)) + r")\b\s*"
+    # compiled_text = re.sub(pattern, "", lowercase_text)
+    return TOKEN.findall(text.lower())
 
 
 def load_chunk_file():
@@ -35,7 +35,7 @@ def search(query: str, k: int = K):
     ]
 
     # 3.3: Initialize the BM25 index
-    bm25 = BM25Okapi(tokenized_corpus)
+    bm25 = BM25Plus(tokenized_corpus)
 
     # Step 3.4: Get the search query/keyword & tokenize that as well
     tokenized_query = tokenize(query)

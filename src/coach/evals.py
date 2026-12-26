@@ -145,7 +145,7 @@ def evals_main():
             "answerable_questions": len(questions_list),
         },
         "metrics": avg_data,
-        "notes": "D-004: Option-2: remove `common words (all, the, in, is, what, how` from the tokenize chunks corpus itself",
+        "notes": "D-004: Option-3: try the BM25Plus algo",
     }
 
     with open(
