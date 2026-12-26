@@ -31,10 +31,11 @@ def search(query: str, k: int = K):
     ]
 
     # 3.3: Initialize the BM25 index
-    bm25 = BM25Okapi(tokenized_corpus)
+    bm25 = BM25Okapi(tokenized_corpus, epsilon=0)
 
     # Step 3.4: Get the search query/keyword & tokenize that as well
     tokenized_query = tokenize(query)
+    # print("IDF per query word", {word: bm25.idf.get(word) for word in tokenized_query})
 
     # Step 3.5: Use the BM25 algo to find the best match
     best_chunks = bm25.get_top_n(tokenized_query, chunks["chunks"], k)
@@ -45,12 +46,12 @@ def main():
     print("\n" + "=" * 100)
     print("🚀 Running the search script in terminal")
     print("=" * 100)
-    mock_query = "What is useEffect?"
-    # mock_query = "What is JSX in React and how does it work?"
+    # mock_query = "What is useEffect?"
+    mock_query = "What is JSX in React and how does it work?"
     search_chunks = search(mock_query)
 
-    for index, top_chunk in enumerate(search_chunks):
-        print("\n", index, top_chunk, "\n")
+    # for index, top_chunk in enumerate(search_chunks):
+    #     print("\n", index, top_chunk, "\n")
 
 
 if __name__ == "__main__":

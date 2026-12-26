@@ -145,6 +145,7 @@ def evals_main():
             "answerable_questions": len(questions_list),
         },
         "metrics": avg_data,
+        "notes": "D-004: Option-1: pass `BM25Okapi(tokenized_corpus, epsilon=0)` so to reduce the common words weight to 0",
     }
 
     with open(

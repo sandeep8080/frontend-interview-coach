@@ -26,3 +26,16 @@
 **Alternatives/Plan:** Thinking of refining the chunks more by doing some clean up like removing extra code, tags un-necessary spaces. That will be v2 chunking work. For now I am happy with the current chunking strategy.
 **Evidence:** See improvement in the search results after this change. The avg_mrr has improved from 0.49 to 0.55 after this change. But notice a drop in the metrics for question Q-011 after this change. See the details in the [evaluation-measures.md](./evaluation-measures.md) file.
 **Revisit:**
+
+## D-004 Search: How to handle common words in the query
+**Date:** 2026-12-26 **Status:** Accepted
+**Context:** After the D-003 decision, the chunking strategy was changed. This change led to an improvement in the search results, but with a caveat, in the [Evaluating Metrics -> Some Learning](./learnings/evaluation-measures.md)
+**Option tried:**
+
+| Option | Run ID | hit@5 | recall@5 | MRR@5 | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1. Epsilon 0 | 2026-12-26_16-53-32__bm25_v1 | 0.846 | 0.718 | 0.667 | Improve all the metrics |
+
+**Decision:**
+**Rejected:**
+**Revisit:**
