@@ -1,6 +1,6 @@
 # Setting the value of K
 K = 5
-CHUNKER_VERSION = "v0"
+CHUNKER_VERSION = "v1"
 SEARCH_METHOD = "bm25"
 DOCS_SCOPE = "react-docs/learn"
 TEST_DOCS_SCOPE = "react-docs/test"

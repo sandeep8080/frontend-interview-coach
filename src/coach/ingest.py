@@ -3,26 +3,57 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from coach.constant import CHUNKER_VERSION, DOCS_SCOPE
+from coach.constant import CHUNKER_VERSION, DOCS_SCOPE, TEST_DOCS_SCOPE
 
 # TODO for now, I will just read the markdown files from data/react-docs/learn only. Will extent to other directories later.
 docs_dir = Path(f"data/{DOCS_SCOPE}")
 
-
+# To remove the title & ---- lines from the MDX file
 FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
+
+# Removes 1 to 6 '#' characters and trailing spaces at the start of any line
+CLEAN_HEADINGS = re.compile(r"^#{1,6}\s*", flags=re.MULTILINE)
+
+
+def split_mdx_by_h2_headings(mdx_test: str):
+    split_chunks = []
+    currentLines = []
+    sub_heading = ""
+
+    for line in mdx_test.splitlines():
+        if line.startswith("## "):
+            split_chunks.append(
+                {
+                    "sub_heading": CLEAN_HEADINGS.sub("", sub_heading, count=1).strip(),
+                    "text": "\n".join(currentLines),
+                }
+            )
+            sub_heading = line
+            currentLines = []
+        else:
+            currentLines.append(line.strip())
+
+    split_chunks.append(
+        {
+            "sub_heading": CLEAN_HEADINGS.sub("", sub_heading, count=1).strip(),
+            "text": " .".join(currentLines),
+        }
+    )
+    return split_chunks
 
 
 # Step 2.2: Split all the file content into chunks (v0: one chunk per file, holding the WHOLE page)
-def split_markdown_into_chunks_str(content):
+def split_markdown_into_chunks_str(content: str):
     # 1: Extract the title from the frontmatter, without the quotes around it
     title_match = re.search(r"^title:\s*(.+?)\s*$", content, re.MULTILINE)
     title = title_match.group(1).strip().strip("'\"") if title_match else None
 
     # 2. The chunk text is the whole page minus the frontmatter.
-    #    v0 keeps MDX tags and code blocks; deciding what to clean is a later step.
+    # v0 keeps MDX tags and code blocks; deciding what to clean is a later step.
     text = FRONTMATTER.sub("", content, count=1).strip()
 
-    return {"heading": title, "text": text}
+    chunks = split_mdx_by_h2_headings(text)
+    return {"title": title, "chunks": chunks}
 
 
 # Step 2: Turn the docs into chunks
@@ -33,15 +64,18 @@ def ingest_main():
         docs_details = {}
         content = md_file.read_text(encoding="utf-8")
         # Call the function to split the content into chunks
-        chunk = split_markdown_into_chunks_str(content)
+        chunks_data = split_markdown_into_chunks_str(content)
 
         # Step 2.3: Store all the content in the list (.json file)
-        docs_details = {
-            "file_path": str(md_file),
-            "heading": chunk["heading"],
-            "text": chunk["text"],
-        }
-        list_of_docs.append(docs_details)
+        for index, chunk in enumerate(chunks_data["chunks"]):
+            #     print("\n", index, chunk, "\n")
+            docs_details = {
+                "file_path": str(md_file),
+                "heading": chunks_data["title"],
+                "sub_heading": chunk["sub_heading"],
+                "text": chunk["text"],
+            }
+            list_of_docs.append(docs_details)
 
     # Step 2.4: Save the list of docs to a JSON file
     chunk_payload = {
