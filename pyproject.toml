@@ -1,6 +1,7 @@
 [project]
 name = "coach"
 version = "0.1.0"
+description = "Frontend interview coach: a RAG system over the React docs, with evals"
 readme = "README.md"
 authors = [
     { name = "Sandeep Garg", email = "sandeepgarg14319@gmail.com" }
@@ -11,7 +12,6 @@ dependencies = [
 ]
 
 [project.scripts]
-coach = "coach:main"
 ingest = "coach.ingest:ingest_main"
 evals = "coach.evals:evals_main"
 search = "coach.search:main"

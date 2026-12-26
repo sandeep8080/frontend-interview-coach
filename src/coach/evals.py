@@ -1,3 +1,4 @@
+import argparse
 import json
 from datetime import UTC, datetime
 
@@ -59,7 +60,7 @@ def cal_recall(actual_results, search_results):
     total_relevant_items = total_relevant_items_from_search(
         actual_results, search_results
     )
-    return round(total_relevant_items / len(actual_results), 3)
+    return total_relevant_items / len(actual_results)
 
 
 # Function to get the position of the first relevant search result
@@ -71,7 +72,6 @@ def first_correct_item_from_search(actual_result, search_result):
             item["file_path"].split("react-docs/")[-1].removesuffix(".md").strip("/")
         )
         if file_path in target_subpaths:
-            # print("!!!!FOUND", index, file_path, target_subpaths)
             return {"found": 1, "position": index + 1, "result": file_path}
 
     return {"found": 0, "position": 0, "result": ""}
@@ -83,20 +83,25 @@ def avg_metrics(data):
     total_mrr_score: int = 0
 
     for value in data:
-        # print(value["eval_metrics"])
         total_hit_score += value["eval_metrics"]["hit_metrics"]
         total_recall_score += value["eval_metrics"]["recall_score"]
         total_mrr_score += value["eval_metrics"]["mrr_score"]
 
+    # Full precision is stored; round only when displaying
     return {
-        "avg_hit_score": round(total_hit_score / len(data), 3),
-        "avg_recall_score": round(total_recall_score / len(data), 3),
-        "avg_mrr_score": round(total_mrr_score / len(data), 3),
+        "avg_hit_score": total_hit_score / len(data),
+        "avg_recall_score": total_recall_score / len(data),
+        "avg_mrr_score": total_mrr_score / len(data),
     }
 
 
 # Stage 4: Run evals
 def evals_main():
+    # What this run is testing, e.g. uv run evals --notes "D-007: embeddings v1"
+    parser = argparse.ArgumentParser(description="Run the retrieval evals")
+    parser.add_argument("--notes", default="", help="Saved in the summary row")
+    args = parser.parse_args()
+
     # Step 4.1: Load the evals
     questions_list = get_evals()
 
@@ -112,7 +117,7 @@ def evals_main():
             question["in_scope_pages"], searched_chunks
         )
         hit_score = data["found"]
-        mrr_score = round(1 / data["position"], 3) if data["position"] else 0
+        mrr_score = 1 / data["position"] if data["position"] else 0
 
         metric_payload = {
             "question_id": question["id"],
@@ -128,7 +133,6 @@ def evals_main():
             },
         }
         run_summary["data"].append(metric_payload)
-        # print(metric_payload)
 
     # Step 4.3: Summarize the eval run & capture the avg metrics for the run
     avg_data = avg_metrics(run_summary["data"])
@@ -145,7 +149,7 @@ def evals_main():
             "answerable_questions": len(questions_list),
         },
         "metrics": avg_data,
-        "notes": "D-004: Option-3: try the BM25Plus algo",
+        "notes": args.notes,
     }
 
     with open(
