@@ -9,7 +9,7 @@ from coach.constant import (
     SEARCH_METHOD,
     K,
 )
-from coach.search import search_main
+from coach.search import search
 
 RUN_ID = f"{datetime.now(UTC).strftime('%Y-%m-%d_%H-%M-%S')}__{SEARCH_METHOD}_{CHUNKER_VERSION}"
 
@@ -83,7 +83,7 @@ def avg_metrics(data):
     total_mrr_score: int = 0
 
     for value in data:
-        print(value["eval_metrics"])
+        # print(value["eval_metrics"])
         total_hit_score += value["eval_metrics"]["hit_metrics"]
         total_recall_score += value["eval_metrics"]["recall_score"]
         total_mrr_score += value["eval_metrics"]["mrr_score"]
@@ -101,17 +101,9 @@ def evals_main():
     questions_list = get_evals()
 
     # Step 4.2: Run the filtered evals & cal metrics for Evaluating the search results & capture it for each question
-    # TODO for now its just one search item, will enhance it for all the filtered_list.
     run_summary = {"run_id": RUN_ID, "data": []}
     for question in questions_list:
-        # print(
-        #     "## Question is:",
-        #     "\n",
-        #     question["question"],
-        #     "\n",
-        #     question["expected_pages"],
-        # )
-        searched_chunks = search_main(question["question"])
+        searched_chunks = search(question["question"])
 
         # we are cal recall@k, hit@k & MRR@k metrics
         # Score against the pages that can actually be found in the ingested docs
@@ -124,11 +116,12 @@ def evals_main():
 
         metric_payload = {
             "question_id": question["id"],
+            "question": question["question"],
             "expected_pages": question["expected_pages"],
             "in_scope_pages": question["in_scope_pages"],
             "retrieved": searched_chunks,
-            "first_hit_position": data["position"],
             "eval_metrics": {
+                "first_hit_position": data["position"],
                 "hit_metrics": hit_score,
                 "recall_score": recall_score,
                 "mrr_score": mrr_score,
