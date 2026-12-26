@@ -34,7 +34,8 @@
 
 | Option | Run ID | hit@5 | recall@5 | MRR@5 | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1. Epsilon 0 | 2026-12-26_16-53-32__bm25_v1 | 0.846 | 0.718 | 0.667 | Improve all the metrics |
+| 1. Epsilon 0 | `2026-12-26_16-53-32__bm25_v1` | 0.846 | 0.718 | 0.667 | Improve all the metrics |
+| 2. Remove common words from tokenize corpus | `2026-12-26_17-11-57__bm25_v1` | 0.769 | 0.769| 0.615| Improve the metrics by less than option 1 |
 
 **Decision:**
 **Rejected:**

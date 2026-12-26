@@ -11,7 +11,11 @@ TOKEN = re.compile(r"\w+")
 
 def tokenize(text: str) -> list[str]:
     # Lowercase and keep only word characters, so "useEffect?" and "useeffect" are the same token.
-    return TOKEN.findall(text.lower())
+    lowercase_text = text.lower()
+    common_words = ["all", "the", "in", "is", "what", "how"]
+    pattern = r"\b(?:" + "|".join(map(re.escape, common_words)) + r")\b\s*"
+    compiled_text = re.sub(pattern, "", lowercase_text)
+    return TOKEN.findall(compiled_text)
 
 
 def load_chunk_file():
@@ -31,11 +35,11 @@ def search(query: str, k: int = K):
     ]
 
     # 3.3: Initialize the BM25 index
-    bm25 = BM25Okapi(tokenized_corpus, epsilon=0)
+    bm25 = BM25Okapi(tokenized_corpus)
 
     # Step 3.4: Get the search query/keyword & tokenize that as well
     tokenized_query = tokenize(query)
-    # print("IDF per query word", {word: bm25.idf.get(word) for word in tokenized_query})
+    print("IDF per query word", {word: bm25.idf.get(word) for word in tokenized_query})
 
     # Step 3.5: Use the BM25 algo to find the best match
     best_chunks = bm25.get_top_n(tokenized_query, chunks["chunks"], k)
