@@ -59,7 +59,7 @@ def cal_recall(actual_results, search_results):
     total_relevant_items = total_relevant_items_from_search(
         actual_results, search_results
     )
-    return total_relevant_items / len(actual_results)
+    return round(total_relevant_items / len(actual_results), 3)
 
 
 # Function to get the position of the first relevant search result
@@ -89,9 +89,9 @@ def avg_metrics(data):
         total_mrr_score += value["eval_metrics"]["mrr_score"]
 
     return {
-        "avg_hit_score": total_hit_score / len(data),
-        "avg_recall_score": total_recall_score / len(data),
-        "avg_mrr_score": total_mrr_score / len(data),
+        "avg_hit_score": round(total_hit_score / len(data), 3),
+        "avg_recall_score": round(total_recall_score / len(data), 3),
+        "avg_mrr_score": round(total_mrr_score / len(data), 3),
     }
 
 
@@ -120,7 +120,7 @@ def evals_main():
             question["in_scope_pages"], searched_chunks
         )
         hit_score = data["found"]
-        mrr_score = 1 / data["position"] if data["position"] else 0
+        mrr_score = round(1 / data["position"], 3) if data["position"] else 0
 
         metric_payload = {
             "question_id": question["id"],
