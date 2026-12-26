@@ -20,17 +20,15 @@ def load_chunk_file():
 
 
 # Stage 3: Search the query (keyword) from the chunks.json file and return the relevant chunks
-def search_main(query: str, k: int = K):
+def search(query: str, k: int = K):
     # Step 3.1: Load the chunks.json file
     chunks = load_chunk_file()
 
     # Step 3.2: Tokenize the chunks to a corpus which can be used to search the query
-    # chunk["heading"] (not .get) so a renamed key fails loudly instead of silently becoming ""
     tokenized_corpus = [
         tokenize(f"{chunk['heading'] or ''} {chunk['text'] or ''}")
         for chunk in chunks["chunks"]
     ]
-    # print(tokenized_corpus)
 
     # 3.3: Initialize the BM25 index
     bm25 = BM25Okapi(tokenized_corpus)
@@ -43,12 +41,17 @@ def search_main(query: str, k: int = K):
     return best_chunks
 
 
-if __name__ == "__main__":
+def main():
     print("\n" + "=" * 100)
     print("🚀 Running the search script in terminal")
     print("=" * 100)
     mock_query = "What is useEffect?"
-    search_chunks = search_main(mock_query)
+    # mock_query = "What is JSX in React and how does it work?"
+    search_chunks = search(mock_query)
 
-    for top_chunk in search_chunks:
-        print("\n", top_chunk, "\n")
+    for index, top_chunk in enumerate(search_chunks):
+        print("\n", index, top_chunk, "\n")
+
+
+if __name__ == "__main__":
+    main()
