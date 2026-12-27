@@ -22,15 +22,16 @@ def clean_heading(line: str) -> str:
     return HEADING_ANCHOR.sub("", CLEAN_HEADINGS.sub("", line, count=1)).strip()
 
 
-def split_mdx_by_h2_headings(mdx_test: str):
+def split_mdx_by_h2_headings(title: str, mdx_text: str = ""):
     split_chunks = []
     currentLines = []
     sub_heading = ""
 
-    for line in mdx_test.splitlines():
+    for line in mdx_text.splitlines():
         if line.startswith("## "):
             split_chunks.append(
                 {
+                    "chunk_id": f"{title}_{clean_heading(sub_heading)}_{CHUNKER_VERSION}",
                     "sub_heading": clean_heading(sub_heading),
                     "text": "\n".join(currentLines),
                 }
@@ -42,6 +43,7 @@ def split_mdx_by_h2_headings(mdx_test: str):
 
     split_chunks.append(
         {
+            "chunk_id": f"{title}_{clean_heading(sub_heading)}_{CHUNKER_VERSION}",
             "sub_heading": clean_heading(sub_heading),
             "text": "\n".join(currentLines),
         }
@@ -59,7 +61,7 @@ def split_markdown_into_chunks_str(content: str):
     # MDX tags and code blocks are kept for now; cleaning them is v2 chunking work.
     text = FRONTMATTER.sub("", content, count=1).strip()
 
-    chunks = split_mdx_by_h2_headings(text)
+    chunks = split_mdx_by_h2_headings(title if title is not None else "", text)
     return {"title": title, "chunks": chunks}
 
 
@@ -78,6 +80,7 @@ def ingest_main():
             #     print("\n", index, chunk, "\n")
             docs_details = {
                 "file_path": str(md_file),
+                "chunk_id": chunk["chunk_id"],
                 "heading": chunks_data["title"],
                 "sub_heading": chunk["sub_heading"],
                 "text": chunk["text"],
