@@ -1,7 +1,9 @@
 {
     "cSpell.words": [
         "chunker",
+        "dotenv",
         "evals",
+        "genai",
         "subpaths"
     ]
 }
