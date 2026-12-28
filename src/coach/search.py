@@ -1,9 +1,11 @@
 import json
 import re
 
+import numpy as np
 from rank_bm25 import BM25Plus
 
-from coach.constant import K
+from coach.constant import SEARCH_METHOD, SEARCH_METHODS, K
+from coach.embed import get_embeddings, get_query_embeddings
 
 # Extract alphanumeric word tokens, stripping punctuation and whitespace
 TOKEN = re.compile(r"\w+")
@@ -19,34 +21,45 @@ def load_chunk_file():
         return json.load(f)
 
 
-# Stage 3: Search the query (keyword) from the chunks.json file and return the relevant chunks
-def search(query: str, k: int = K):
-    # Step 3.1: Load the chunks.json file
-    chunks = load_chunk_file()
+def vector_search(query: str, chunks: list, k: int) -> list:
+    chunk_ids, chunks_vector = get_embeddings(chunks)
+    query_vector = get_query_embeddings(query)
 
-    # Step 3.2: Tokenize the chunks to a corpus which can be used to search the query
-    tokenized_corpus = [
-        tokenize(f"{chunk['heading'] or ''} {chunk['text'] or ''}")
-        for chunk in chunks["chunks"]
-    ]
+    # Both sides are normalized, so the dot product IS the cosine similarity
+    scores = chunks_vector @ query_vector
+    top_indices = np.argsort(scores)[::-1][:k]
 
-    # 3.3: Initialize the BM25 index. BM25Plus keeps every word's IDF positive, so rarer words
-    # always weigh more (BM25Okapi's epsilon floor made "is"/"how" outweigh "jsx"; see D-004)
+    # Look chunks up by ID, never by position
+    chunk_by_id = {chunk["chunk_id"]: chunk for chunk in chunks}
+    return [chunk_by_id[chunk_ids[index]] for index in top_indices]
+
+
+def bm25_search(query: str, chunks: list, k: int) -> list:
+    # Tokenize the chunks to a corpus which can be used to search the query
+    tokenized_corpus = [tokenize(f"{chunk['heading'] or ''} {chunk['text'] or ''}") for chunk in chunks]
+
+    # BM25Plus keeps every word's IDF positive, so rarer words always weigh more
+    # (BM25Okapi's epsilon floor made "is"/"how" outweigh "jsx"; see D-004)
     bm25 = BM25Plus(tokenized_corpus)
+    return bm25.get_top_n(tokenize(query), chunks, k)
 
-    # Step 3.4: Get the search query/keyword & tokenize that as well
-    tokenized_query = tokenize(query)
 
-    # Step 3.5: Use the BM25 algo to find the best match
-    best_chunks = bm25.get_top_n(tokenized_query, chunks["chunks"], k)
-    return best_chunks
+# Stage 3: Search the query in the chunks and return the top k relevant chunks
+def search(query: str, search_method: str = SEARCH_METHOD, k: int = K) -> list:
+    if search_method not in SEARCH_METHODS:
+        raise ValueError(f"Unsupported search method: {search_method} (expected one of {SEARCH_METHODS})")
+
+    chunks = load_chunk_file()["chunks"]
+    if search_method == "vector":
+        return vector_search(query, chunks, k)
+    return bm25_search(query, chunks, k)
 
 
 def main():
     print("\n" + "=" * 100)
-    print("🚀 Running the search script in terminal")
+    print(f"🚀 Running the search script in terminal ({SEARCH_METHOD})")
     print("=" * 100)
-    mock_query = "What is JSX in React and how does it work?"
+    mock_query = "What are props?"
     for position, chunk in enumerate(search(mock_query), start=1):
         print(position, chunk["file_path"], "→", chunk["sub_heading"])
 

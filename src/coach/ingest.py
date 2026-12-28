@@ -22,12 +22,33 @@ def clean_heading(line: str) -> str:
     return HEADING_ANCHOR.sub("", CLEAN_HEADINGS.sub("", line, count=1)).strip()
 
 
-def split_mdx_by_h2_headings(mdx_test: str):
+def slugify(text: str) -> str:
+    """'How to write an Effect' -> 'how-to-write-an-effect'"""
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def make_chunk_ids(page_id: str, chunks: list) -> list[str]:
+    """IDs from the file path plus the section, e.g. 'learn/synchronizing-with-effects#how-to-write-an-effect'.
+    File paths are unique; page titles aren't (learn/installation and learn/react-compiler/installation
+    are both titled 'Installation'). The chunker version lives in the metadata, not in the ID.
+    """
+    ids, seen = [], set()
+    for chunk in chunks:
+        section = slugify(chunk["sub_heading"]) or "intro"
+        chunk_id, n = f"{page_id}#{section}", 2
+        while chunk_id in seen:  # the same h2 heading twice on one page
+            chunk_id, n = f"{page_id}#{section}-{n}", n + 1
+        seen.add(chunk_id)
+        ids.append(chunk_id)
+    return ids
+
+
+def split_mdx_by_h2_headings(mdx_text: str = ""):
     split_chunks = []
     currentLines = []
     sub_heading = ""
 
-    for line in mdx_test.splitlines():
+    for line in mdx_text.splitlines():
         if line.startswith("## "):
             split_chunks.append(
                 {
@@ -65,19 +86,27 @@ def split_markdown_into_chunks_str(content: str):
 
 # Step 2: Turn the docs into chunks
 def ingest_main():
+    print("\n" + "=" * 100)
+    print("🚀 Running the Ingestion Script")
+    print("=" * 100)
+    
     # Step 2.1: Read all the markdown files
     list_of_docs = []
-    for md_file in docs_dir.glob("**/*.md"):
+    for md_file in sorted(docs_dir.glob("**/*.md")):
         docs_details = {}
         content = md_file.read_text(encoding="utf-8")
         # Call the function to split the content into chunks
         chunks_data = split_markdown_into_chunks_str(content)
 
+        # e.g. "learn/react-compiler/installation" for data/react-docs/learn/react-compiler/installation.md
+        page_id = str(md_file.relative_to(docs_dir.parent)).removesuffix(".md")
+        chunk_ids = make_chunk_ids(page_id, chunks_data["chunks"])
+
         # Step 2.3: Store all the content in the list (.json file)
-        for index, chunk in enumerate(chunks_data["chunks"]):
-            #     print("\n", index, chunk, "\n")
+        for chunk_id, chunk in zip(chunk_ids, chunks_data["chunks"]):
             docs_details = {
                 "file_path": str(md_file),
+                "chunk_id": chunk_id,
                 "heading": chunks_data["title"],
                 "sub_heading": chunk["sub_heading"],
                 "text": chunk["text"],
@@ -96,7 +125,4 @@ def ingest_main():
 
 
 if __name__ == "__main__":
-    print("\n" + "=" * 100)
-    print("🚀 Running the Ingestion Script")
-    print("=" * 100)
     ingest_main()

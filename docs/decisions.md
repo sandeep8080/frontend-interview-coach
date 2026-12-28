@@ -62,3 +62,14 @@
 **Alternatives:** k = 3; calculating hit@3/5/10 from one longer result list.
 **Evidence:** Not measured yet.
 **Revisit:** Step 8, using hit@3, hit@5 and hit@10 to pick how many chunks the LLM needs.
+
+## D-007 Search: Vector search with gemini-embedding-2
+**Date:** 2026-12-28 · **Status:** Accepted · **PR:** #8
+
+**Context:** BM25Plus misses questions worded differently from the docs: Q-009 (reconciliation) and Q-012 (props vs. state) weren't found at all, and Q-010 (virtual DOM) came in 4th.
+**Decision:** `gemini-embedding-2` at 3,072 dimensions (the default, now passed explicitly). Documents use the documented format `title: {Page > Section} | text: {chunk}`, and questions `task: question answering | query: {question}`. Vectors are normalized, so cosine similarity is a plain dot product, searched in memory with numpy. Vectors are cached in `data/embeddings/` and re-embedded whenever the chunk signature (IDs + exact document text) changes.
+**Alternatives:** 768 dimensions: smaller, and under pgvector's 2,000-dimension index limit, so worth comparing before Stage 4. A local model through Ollama.
+**Evidence:** Run `2026-12-28_17-42-41`: hit@5 1.000, recall@5 0.859, MRR@5 0.910, against BM25Plus's 0.846 / 0.718 / 0.647. Per question: vectors better on 6 (Q-005, Q-006, Q-008, Q-009, Q-010, Q-012), worse on 1 (Q-016 "optimize performance": 3rd vs. 1st), the same on 6. That run used a typo in the query instruction ("question answer") and was labeled with the wrong search name; a re-run with the fixed format is pending.
+**Also:** chunk IDs now come from the file path plus the section, e.g. `learn/synchronizing-with-effects#how-to-write-an-effect`. Title-based IDs collided: `learn/installation` and `learn/react-compiler/installation` are both titled "Installation".
+**Known limitations:** 6 chunks are over the model's 8,192-token input limit and are cut off silently. With hit@5 at 1.0, eval e1 is too easy to show further gains; e2 needs harder questions.
+**Revisit when:** Step 6 (hybrid search: Q-016 is the case BM25 wins), Stage 4 (pgvector's index limit), and when the eval set grows.
