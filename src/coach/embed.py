@@ -8,13 +8,15 @@ from pathlib import Path
 import numpy as np
 from dotenv import load_dotenv
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
 from coach.constant import (
     CHUNKER_VERSION,
+    DOC_FORMAT,
     EMBED_BATCH_SIZE,
     EMBEDDING_MODEL,
     MODEL_DIMENSIONS,
+    QUERY_FORMAT,
 )
 
 # Embeddings file paths
@@ -26,37 +28,66 @@ chunks_ids_path = embed_dir / "chunks_ids.json"
 meta_path = embed_dir / "meta.json"
 chunk_file_path = Path("data/chunks.json")
 
-# Loads variables from .env into os.environ
-load_dotenv()
+# Rate limits (429) and temporary server errors (5xx) are worth a retry; anything else is a real bug
+RETRYABLE = {429, 500, 502, 503, 504}
 
-# The Google GenAI SDK automatically detects GEMINI_API_KEY from the environment, or you can explicitly verify it:
-api_key = os.getenv("GEMINI_API_KEY")
-if not api_key:
-    raise ValueError("GEMINI_API_KEY not found. Did you set up your .env file?")
+_client = None
 
-client = genai.Client()
+
+def get_client() -> genai.Client:
+    """Create the API client on first use, so BM25 search (and CI) can run without a Gemini key."""
+    global _client
+    if _client is None:
+        load_dotenv()  # loads variables from .env into os.environ
+        if not os.getenv("GEMINI_API_KEY"):
+            raise ValueError("GEMINI_API_KEY not found. Did you set up your .env file?")
+        _client = genai.Client()  # picks up GEMINI_API_KEY from the environment
+    return _client
+
+
+def chunk_title(chunk) -> str:
+    """'Page > Section'; just the page title for a page's intro chunk; 'none' if there's no title (per the docs)."""
+    parts = [part for part in (chunk["heading"], chunk["sub_heading"]) if part]
+    return " > ".join(parts) or "none"
+
+
+def document_text(chunk) -> str:
+    """The exact text sent to the API for one chunk, in the documented document format."""
+    return DOC_FORMAT.format(title=chunk_title(chunk), text=chunk["text"])
 
 
 def prepare_corpus(chunks) -> list:
-    """Prepare the content structure to be pass to the google embedding API"""
-    contents = []
-    for chunk in chunks:
-        chunk_title = f"{chunk['heading']} > {chunk['sub_heading']}"
-        content = types.Content(
-            role="user",
-            parts=[types.Part(text=f"title: {chunk_title} | text:{chunk['text']}")],
-        )
-        contents.append(content)
-    return contents
+    """One Content per chunk. (Several parts inside ONE Content would come back as ONE vector.)"""
+    return [
+        types.Content(role="user", parts=[types.Part(text=document_text(chunk))])
+        for chunk in chunks
+    ]
 
 
-def call_api(contents):
-    result = client.models.embed_content(model=EMBEDDING_MODEL, contents=contents)
-    return result.embeddings
+def call_api(contents, max_retries: int = 5):
+    # Ask for the size explicitly: it only matched before because 3072 is the default
+    config = types.EmbedContentConfig(output_dimensionality=MODEL_DIMENSIONS)
+    for attempt in range(max_retries):
+        try:
+            result = get_client().models.embed_content(
+                model=EMBEDDING_MODEL, contents=contents, config=config
+            )
+            return result.embeddings
+        except errors.APIError as error:
+            if error.code not in RETRYABLE:
+                raise
+            wait = (
+                60 if error.code == 429 else 2**attempt
+            )  # a rate limit needs the minute window to pass
+            print(
+                f"API error {error.code}: {error.message} -> retrying in {wait}s ({attempt + 1}/{max_retries})"
+            )
+            time.sleep(wait)
+    raise RuntimeError(f"Gave up after {max_retries} retries")
 
 
 def embed_batch(batch_contents: list):
-    """Group the chunks (contents) into batches to keep them under the limit"""
+    """Embed one batch, and check that one vector came back per chunk"""
     response = call_api(batch_contents)
     raw_embeddings = [embedding.values for embedding in response or []]
 
@@ -76,104 +107,102 @@ def embed_all(contents: list):
         batch_vectors = embed_batch(batch_contents)
         all_embeddings.extend(batch_vectors)
 
-        # Pause for 60 seconds after making the API call (google free tier request per min (RPM) restriction)
-        # Do not pause on the last API call
+        # Pause for 60 seconds between API calls (free tier per-minute limits)
+        # Do not pause after the last API call
         if start + EMBED_BATCH_SIZE < len(contents):
             time.sleep(60)
 
     return np.array(all_embeddings, dtype=np.float32)
 
 
-def get_chunks_signature(chunks_ids: list) -> str:
-    """Generate a short hash for the ordered chunk ID list.
-    If the chunks changes, it will trigger the API to re-fetch the fresh embeddings
+def get_chunks_signature(chunks) -> str:
+    """Short hash of every chunk ID AND the exact text sent to the API.
+    Any change to a chunk's text, its title or the document format gives a new signature,
+    which triggers fresh embeddings instead of silently reusing stale ones.
     """
-    agg_ids = ",".join(str(chunk_id) for chunk_id in chunks_ids)
-    return hashlib.sha256(agg_ids.encode("utf-8")).hexdigest()[:12]
+    digest = hashlib.sha256()
+    for chunk in chunks:
+        digest.update(
+            f"{chunk['chunk_id']}\n{document_text(chunk)}\n\x1e\n".encode("utf-8")
+        )
+    return digest.hexdigest()[:12]
 
 
 def normalize(vectors):
     """Normalization of the vectors (embeddings)
     Pre-calculating the denominator of the cosine similarity formula.
-    We normalize the vectors to that the total magnitude of the vector becomes 1,
+    We normalize the vectors so that the total magnitude of each vector becomes 1.
     """
     norms = np.linalg.norm(vectors, axis=1, keepdims=True)
     return vectors / norms
 
 
-def build_meta(chunks_ids):
+def build_meta(chunks):
     return {
         "created_at": datetime.now(UTC).isoformat(),
         "model": EMBEDDING_MODEL,
         "dimensions": MODEL_DIMENSIONS,
+        "doc_format": DOC_FORMAT,
         "chunker_version": CHUNKER_VERSION,
-        "total_chunks": len(chunks_ids),
-        "chunks_fingerprint": get_chunks_signature(chunks_ids),
+        "total_chunks": len(chunks),
+        "chunks_fingerprint": get_chunks_signature(chunks),
         "normalized": True,
     }
 
 
-def generate_embeddings(chunks):
-
+def generate_embeddings(chunks) -> tuple[list, np.ndarray]:
     print("📡 Calling the Google Embedding API to get the embeddings vectors")
     contents = prepare_corpus(chunks)
     chunks_ids = [chunk["chunk_id"] for chunk in chunks]
 
     assert len(chunks_ids) == len(contents)
     duplicates = len(chunks_ids) - len(set(chunks_ids))
-
     assert duplicates == 0, (
-        f"{duplicates} duplicates chunks ID's: each chunk should have a unique ID"
+        f"{duplicates} duplicate chunk IDs: each chunk should have a unique ID"
     )
 
-    embeddings = embed_all(contents)
+    normalized_embeddings = normalize(embed_all(contents))
 
-    normalized_embeddings = normalize(embeddings)
-
-    # Save the normalized embeddings data
+    # Save the normalized embeddings, then the IDs in the same row order, and meta.json LAST:
+    # meta.json marks the set as complete, so a crashed run is never reused
     embed_dir.mkdir(parents=True, exist_ok=True)
     np.save(vectors_path, normalized_embeddings)
     with chunks_ids_path.open("w", encoding="utf-8") as file:
         json.dump(chunks_ids, file)
     with meta_path.open("w", encoding="utf-8") as file:
-        json.dump(build_meta(chunks_ids), file)
+        json.dump(build_meta(chunks), file, indent=2)
 
-    return normalized_embeddings
+    return chunks_ids, normalized_embeddings
 
 
-def get_embeddings(chunks):
-
-    # Get the chunks ids & store separately along with the vectors as it will help us later to match the vectors with the chunks
-    chunks_ids = [chunk["chunk_id"] for chunk in chunks]
-    chunk_signature = get_chunks_signature(chunks_ids)
-
-    if vectors_path.exists() and meta_path.exists():
-        save_embeddings = np.load(vectors_path)
+def get_embeddings(chunks) -> tuple[list, np.ndarray]:
+    """Chunk IDs and their vectors in the same row order. Reuses the saved set if nothing changed."""
+    if vectors_path.exists() and chunks_ids_path.exists() and meta_path.exists():
         with meta_path.open("r", encoding="utf-8") as file:
             saved_meta_data = json.load(file)
 
-        # If chunks fingerprint changes will generate new embeddings
-        if save_embeddings.size and chunk_signature == saved_meta_data.get(
-            "chunks_fingerprint"
-        ):
+        # If the chunks or the document format changed, generate new embeddings
+        if saved_meta_data.get("chunks_fingerprint") == get_chunks_signature(chunks):
+            saved_embeddings = np.load(vectors_path)
+            with chunks_ids_path.open("r", encoding="utf-8") as file:
+                saved_ids = json.load(file)
+            assert len(saved_ids) == saved_embeddings.shape[0], (
+                "chunks_ids.json and vectors.npy are out of sync"
+            )
             print("Re-using the stored embeddings vectors")
-            return save_embeddings
+            return saved_ids, saved_embeddings
 
     return generate_embeddings(chunks)
 
 
-def get_query_embeddings(query):
-
-    print("\n", f"Embedding the query {query}", "\n")
-    contents = f"task: question answer | query:{query}"
-
-    raw_embeddings = call_api(contents)
-    query_embeddings = np.array(
-        [embedding.values for embedding in raw_embeddings or []], dtype=np.float32
-    )
-    normalize_query_embeddings = normalize(query_embeddings)
-
-    return normalize_query_embeddings
+def get_query_embeddings(query: str) -> np.ndarray:
+    """The question in the documented query format, as one normalized vector."""
+    # print("\n", f"Embedding the query {query}", "\n")
+    raw_embeddings = call_api(QUERY_FORMAT.format(query=query))
+    if not raw_embeddings:
+        raise RuntimeError("The embedding API returned no query embedding")
+    query_vector = np.array(raw_embeddings[0].values, dtype=np.float32)
+    return query_vector / np.linalg.norm(query_vector)
 
 
 def main():
@@ -187,8 +216,10 @@ def main():
     with open(chunk_file_path, "r", encoding="utf-8") as file:
         data = json.load(file)
 
-    embeddings = get_embeddings(data["chunks"])
-    print(len(data["chunks"]), len(embeddings))
+    chunks_ids, embeddings = get_embeddings(data["chunks"])
+    print(
+        f"{len(data['chunks'])} chunks -> {len(chunks_ids)} vectors of {embeddings.shape[1]} dimensions"
+    )
 
 
 if __name__ == "__main__":

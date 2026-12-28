@@ -4,8 +4,8 @@ import re
 import numpy as np
 from rank_bm25 import BM25Plus
 
-from coach.constant import SEARCH_METHOD, K
-from coach.embed import chunks_ids_path, get_embeddings, get_query_embeddings
+from coach.constant import SEARCH_METHOD, SEARCH_METHODS, K
+from coach.embed import get_embeddings, get_query_embeddings
 
 # Extract alphanumeric word tokens, stripping punctuation and whitespace
 TOKEN = re.compile(r"\w+")
@@ -21,69 +21,46 @@ def load_chunk_file():
         return json.load(f)
 
 
-def embedding_workflow(query, chunks):
-    chunks_vector = get_embeddings(chunks)
+def vector_search(query: str, chunks: list, k: int) -> list:
+    chunk_ids, chunks_vector = get_embeddings(chunks)
     query_vector = get_query_embeddings(query)
 
-    # Find the cosine similarity
-    cosine = chunks_vector @ query_vector.squeeze()
+    # Both sides are normalized, so the dot product IS the cosine similarity
+    scores = chunks_vector @ query_vector
+    top_indices = np.argsort(scores)[::-1][:k]
 
-    top_indices = np.argsort(cosine)[::-1][:5]
-
-    with chunks_ids_path.open("r", encoding="utf-8") as file:
-        chunks_ids = json.load(file)
-
-    top_chunks = []
-    for idx in top_indices:
-        # print("TOP_INDICES:", idx, chunks_ids[idx])
-        target_id = chunks_ids[idx]
-        for chunk in chunks:
-            if chunk["chunk_id"] == target_id:
-                top_chunks.append(chunk)
-
-    # print(top_chunks)
-    return top_chunks
+    # Look chunks up by ID, never by position
+    chunk_by_id = {chunk["chunk_id"]: chunk for chunk in chunks}
+    return [chunk_by_id[chunk_ids[index]] for index in top_indices]
 
 
-# Stage 3: Search the query (keyword) from the chunks.json file and return the relevant chunks
-def search(query: str, search_method: str, k: int = K):
-    print("\n", f"🔍 {search_method} search running")
-    # Step 3.1: Load the chunks.json file
-    chunks = load_chunk_file()
+def bm25_search(query: str, chunks: list, k: int) -> list:
+    # Tokenize the chunks to a corpus which can be used to search the query
+    tokenized_corpus = [tokenize(f"{chunk['heading'] or ''} {chunk['text'] or ''}") for chunk in chunks]
 
-    if search_method == SEARCH_METHOD["VECTOR_SEARCH"]:
-        # Embeddings workflow
-        return embedding_workflow(query, chunks["chunks"])
-    elif search_method == SEARCH_METHOD["BM25"]:
-        # Step 3.2: Tokenize the chunks to a corpus which can be used to search the query
-        tokenized_corpus = [
-            tokenize(f"{chunk['heading'] or ''} {chunk['text'] or ''}")
-            for chunk in chunks["chunks"]
-        ]
+    # BM25Plus keeps every word's IDF positive, so rarer words always weigh more
+    # (BM25Okapi's epsilon floor made "is"/"how" outweigh "jsx"; see D-004)
+    bm25 = BM25Plus(tokenized_corpus)
+    return bm25.get_top_n(tokenize(query), chunks, k)
 
-        # 3.3: Initialize the BM25 index. BM25Plus keeps every word's IDF positive, so rarer words
-        # always weigh more (BM25Okapi's epsilon floor made "is"/"how" outweigh "jsx"; see D-004)
-        bm25 = BM25Plus(tokenized_corpus)
 
-        # Step 3.4: Get the search query/keyword & tokenize that as well
-        tokenized_query = tokenize(query)
+# Stage 3: Search the query in the chunks and return the top k relevant chunks
+def search(query: str, search_method: str = SEARCH_METHOD, k: int = K) -> list:
+    if search_method not in SEARCH_METHODS:
+        raise ValueError(f"Unsupported search method: {search_method} (expected one of {SEARCH_METHODS})")
 
-        # Step 3.5: Use the BM25 algo to find the best match
-        best_chunks = bm25.get_top_n(tokenized_query, chunks["chunks"], k)
-        return best_chunks
-
-    raise ValueError(f"Unsupported search method: {search_method}")
+    chunks = load_chunk_file()["chunks"]
+    if search_method == "vector":
+        return vector_search(query, chunks, k)
+    return bm25_search(query, chunks, k)
 
 
 def main():
     print("\n" + "=" * 100)
-    print("🚀 Running the search script in terminal")
+    print(f"🚀 Running the search script in terminal ({SEARCH_METHOD})")
     print("=" * 100)
     mock_query = "What are props?"
-    # mock_query = "What is JSX in React and how does it work?"
-    for position, chunk in enumerate(
-        search(mock_query, SEARCH_METHOD["VECTOR_SEARCH"]), start=1
-    ):
+    for position, chunk in enumerate(search(mock_query), start=1):
         print(position, chunk["file_path"], "→", chunk["sub_heading"])
 
 

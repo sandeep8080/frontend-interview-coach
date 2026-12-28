@@ -108,7 +108,7 @@ def evals_main():
     # Step 4.2: Run the filtered evals & cal metrics for Evaluating the search results & capture it for each question
     run_summary = {"run_id": RUN_ID, "data": []}
     for question in questions_list:
-        searched_chunks = search(question["question"], "VECTOR_SEARCH")
+        searched_chunks = search(question["question"], SEARCH_METHOD)
 
         # we are cal recall@k, hit@k & MRR@k metrics
         # Score against the pages that can actually be found in the ingested docs
