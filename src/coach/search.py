@@ -5,7 +5,7 @@ import numpy as np
 from rank_bm25 import BM25Plus
 
 from coach.constant import SEARCH_METHOD, K
-from coach.embeddings import chunks_ids_path, get_embeddings, get_query_embeddings
+from coach.embed import chunks_ids_path, get_embeddings, get_query_embeddings
 
 # Extract alphanumeric word tokens, stripping punctuation and whitespace
 TOKEN = re.compile(r"\w+")
@@ -25,11 +25,8 @@ def embedding_workflow(query, chunks):
     chunks_vector = get_embeddings(chunks)
     query_vector = get_query_embeddings(query)
 
-    # Find the cosine
+    # Find the cosine similarity
     cosine = chunks_vector @ query_vector.squeeze()
-
-    # # print("COSINE:", cosine)
-    # print("COSINE==========:", cosine[:5])
 
     top_indices = np.argsort(cosine)[::-1][:5]
 
@@ -38,7 +35,7 @@ def embedding_workflow(query, chunks):
 
     top_chunks = []
     for idx in top_indices:
-        print("TOP_INDICES:", idx, chunks_ids[idx])
+        # print("TOP_INDICES:", idx, chunks_ids[idx])
         target_id = chunks_ids[idx]
         for chunk in chunks:
             if chunk["chunk_id"] == target_id:
