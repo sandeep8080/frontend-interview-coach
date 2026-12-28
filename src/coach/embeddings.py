@@ -1,41 +1,175 @@
+import hashlib
+import json
 import os
+import time
+from datetime import UTC, datetime
+from pathlib import Path
 
+import numpy as np
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-# Loads variables from .env into os.environ
-load_dotenv()
+from coach.constant import (
+    CHUNKER_VERSION,
+    EMBED_BATCH_SIZE,
+    EMBEDDING_MODEL,
+    MODEL_DIMENSIONS,
+)
 
-# The Google GenAI SDK automatically detects GEMINI_API_KEY from the environment,
-# or you can explicitly verify it:
-api_key = os.getenv("GEMINI_API_KEY")
-if not api_key:
-    raise ValueError("GEMINI_API_KEY not found. Did you set up your .env file?")
-
-client = genai.Client()
-
-test_search_data = [
-    "What is the meaning of life?",
-    "What is the purpose of existence?",
-    "How do I bake a cake?",
-]
-
-contents = [types.Content(parts=[types.Part(text=chunk)]) for chunk in test_search_data]
+# Embeddings file paths
+embed_dir = Path(
+    f"data/embeddings/{EMBEDDING_MODEL}_{MODEL_DIMENSIONS}_{CHUNKER_VERSION}/"
+)
+vectors_path = embed_dir / "vectors.npy"
+chunks_ids_path = embed_dir / "chunks_ids.json"
+meta_path = embed_dir / "meta.json"
 
 
-result = client.models.embed_content(model="gemini-embedding-2", contents=contents)
+def prepare_corpus(chunks):
+    contents = []
+    for chunk in chunks:
+        chunk_title = f"{chunk['heading']} > {chunk['sub_heading']}"
+        content = types.Content(
+            role="user",
+            parts=[types.Part(text=f"title: {chunk_title} | text:{chunk['text']}")],
+        )
+        contents.append(content)
+    return contents
 
-print(result.embeddings)
-print("Total embeddings:", len(result.embeddings or []))
 
-for index, embedding in enumerate(result.embeddings or []):
-    print("-------------------")
-    # print("\n", index, "->", embedding, "\n")
-    print(
-        index,
-        "-> length:",
-        len(embedding.values or []),
-        "sample:",
-        (embedding.values or [])[:3],
+def check_api_key():
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY not found. Did you set up your .env file?")
+
+
+def call_api(contents):
+    client = genai.Client()
+    result = client.models.embed_content(model=EMBEDDING_MODEL, contents=contents)
+    return result.embeddings
+
+
+def embed_batch(batch_contents: list):
+
+    response = call_api(batch_contents)
+    # response = []
+    raw_embeddings = [embedding.values for embedding in response or []]
+
+    if len(batch_contents) != len(raw_embeddings):
+        raise RuntimeError(
+            f"Sent {len(batch_contents)} texts but got {len(raw_embeddings)} vectors back"
+        )
+
+    return raw_embeddings
+
+
+def embed_all(contents: list):
+    all_embeddings = []
+
+    for start in range(0, len(contents), EMBED_BATCH_SIZE):
+        batch_contents = contents[start : start + EMBED_BATCH_SIZE]
+        batch_vectors = embed_batch(batch_contents)
+        all_embeddings.extend(batch_vectors)
+
+        # Pause for 60 seconds after making the API call (google free tier request per min (RPM) restriction)
+        # Do not pause on the last API call
+        if start + EMBED_BATCH_SIZE < len(contents):
+            time.sleep(60)
+
+    return np.array(all_embeddings, dtype=np.float32)
+
+
+def get_chunks_signature(chunks_ids: list) -> str:
+    """Generate a short hash for the ordered chunk ID list."""
+    agg_ids = ",".join(str(chunk_id) for chunk_id in chunks_ids)
+    return hashlib.sha256(agg_ids.encode("utf-8")).hexdigest()[:12]
+
+
+def normalize(vectors):
+    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+    return vectors / norms
+
+
+def generate_embeddings(chunks):
+
+    print("📡 Calling the Google Embedding API to get the embeddings vectors")
+    contents = prepare_corpus(chunks)
+    chunks_ids = [chunk["chunk_id"] for chunk in chunks]
+    chunk_signature = get_chunks_signature(chunks_ids)
+
+    embeddings = embed_all(contents)
+
+    normalized_embeddings = normalize(embeddings)
+
+    meta_data = {
+        "created_at": datetime.now(UTC).isoformat(),
+        "model": EMBEDDING_MODEL,
+        "dimensions": MODEL_DIMENSIONS,
+        "chunker_version": CHUNKER_VERSION,
+        "total_chunks": len(chunks),
+        "chunks_fingerprint": chunk_signature,
+        "normalized": True,
+    }
+
+    embed_dir.mkdir(parents=True, exist_ok=True)
+    np.save(vectors_path, normalized_embeddings)
+    with chunks_ids_path.open("w", encoding="utf-8") as file:
+        json.dump(chunks_ids, file)
+    with meta_path.open("w", encoding="utf-8") as file:
+        json.dump(meta_data, file)
+
+    return normalized_embeddings
+
+
+def get_embeddings(chunks):
+    load_dotenv()
+    check_api_key()
+
+    chunks_ids = [chunk["chunk_id"] for chunk in chunks]
+    chunk_signature = get_chunks_signature(chunks_ids)
+
+    if vectors_path.exists() and meta_path.exists():
+        raw_embeddings = np.load(vectors_path)
+        with meta_path.open("r", encoding="utf-8") as file:
+            saved_meta_data = json.load(file)
+
+        if raw_embeddings.size and chunk_signature == saved_meta_data.get(
+            "chunks_fingerprint"
+        ):
+            print("Re-using the stored embeddings vectors")
+            return raw_embeddings
+
+    return generate_embeddings(chunks)
+
+
+def get_query_embeddings(query):
+    load_dotenv()
+    check_api_key()
+
+    print("\n", f"Embedding the query{query}", "\n")
+    contents = f"task: question answer | query:{query}"
+
+    raw_embeddings = call_api(contents)
+    query_embeddings = np.array(
+        [embedding.values for embedding in raw_embeddings or []], dtype=np.float32
     )
+    normalize_query_embeddings = normalize(query_embeddings)
+
+    return normalize_query_embeddings
+
+
+def main():
+    print("\n" + "=" * 100)
+    print("🚀 Running the Embedding Script")
+    print("=" * 100)
+
+    with open("data/chunks.json", "r", encoding="utf-8") as file:
+        data = json.load(file)
+
+    embeddings = get_embeddings(data["chunks"])
+    print(len(data["chunks"]), len(embeddings))
+
+
+if __name__ == "__main__":
+    main()

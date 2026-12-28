@@ -67,6 +67,10 @@ def split_markdown_into_chunks_str(content: str):
 
 # Step 2: Turn the docs into chunks
 def ingest_main():
+    print("\n" + "=" * 100)
+    print("🚀 Running the Ingestion Script")
+    print("=" * 100)
+    
     # Step 2.1: Read all the markdown files
     list_of_docs = []
     for md_file in docs_dir.glob("**/*.md"):
@@ -99,7 +103,4 @@ def ingest_main():
 
 
 if __name__ == "__main__":
-    print("\n" + "=" * 100)
-    print("🚀 Running the Ingestion Script")
-    print("=" * 100)
     ingest_main()
