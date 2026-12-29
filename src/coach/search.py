@@ -32,6 +32,7 @@ def load_chunk_file(chunk_path: Path = CHUNKS_FILE):
 class SearchEngine:
     def __init__(self, chunk_path, search_mode):
         # Load once, chunks, chunks_ids, fingerprint, vectors, bm25
+        self.search_mode = search_mode
         self.chunks = load_chunk_file(chunk_path)["chunks"]
         self.chunks_fingerprint = None
         self.chunk_ids = None
@@ -63,11 +64,16 @@ class SearchEngine:
             self.bm25 = BM25Plus(tokenized_corpus)
 
     # Stage 3: Search the query in the chunks and return the top k relevant chunks
-    def search(self, query: str, search_mode: str = VECTOR_SEARCH, k: int = K) -> list:
+    def search(self, query: str, k: int = K) -> list:
 
-        if search_mode == VECTOR_SEARCH:
+        if self.search_mode == VECTOR_SEARCH:
             return self.vector_search(query, k)
-        return self.bm25_search(query, k)
+        elif self.search_mode == BM25_SEARCH:
+            return self.bm25_search(query, k)
+        else:
+            raise NotImplementedError(
+                f"The search mode {self.search_mode} in not implemented yet"
+            )
 
     def bm25_search(self, query: str, k: int) -> list:
         if self.bm25 != None:
@@ -96,8 +102,8 @@ def main():
     print(f"🚀 Running the ({search_mode.capitalize()}) search")
     print("=" * 100)
     mock_query = "What are props?"
-    engine = SearchEngine("", search_mode)
-    for position, chunk in enumerate(engine.search(mock_query, search_mode), start=1):
+    engine = SearchEngine(CHUNKS_FILE, search_mode)
+    for position, chunk in enumerate(engine.search(mock_query), start=1):
         print(position, chunk["file_path"], "→", chunk["sub_heading"])
 
 
