@@ -3,7 +3,6 @@ import json
 import os
 import time
 from datetime import UTC, datetime
-from pathlib import Path
 
 import numpy as np
 from dotenv import load_dotenv
@@ -173,11 +172,11 @@ def generate_embeddings(chunks, chunks_fingerprint) -> tuple[list, np.ndarray]:
 
 def get_embeddings(chunks: list) -> tuple[list, np.ndarray]:
     """Chunk IDs and their vectors in the same row order. Reuses the saved set if nothing changed."""
+    chunks_fingerprint = get_chunks_signature(chunks)
+
     if VECTORS_PATH.exists() and CHUNKS_IDS_PATH.exists() and META_PATH.exists():
         with META_PATH.open("r", encoding="utf-8") as file:
             saved_meta_data = json.load(file)
-
-        chunks_fingerprint = get_chunks_signature(chunks)
 
         # If the chunks or the document format changed, generate new embeddings
         if saved_meta_data.get("chunks_fingerprint") == chunks_fingerprint:

@@ -15,7 +15,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = REPO_ROOT / "data"
 CHUNKS_FILE = DATA_DIR / "chunks.json"
 # Embeddings file paths
-EMBED_DIR = DATA_DIR / f"{EMBEDDING_MODEL}_{MODEL_DIMENSIONS}_{CHUNKER_VERSION}"
+EMBED_DIR = (
+    DATA_DIR / "embeddings" / f"{EMBEDDING_MODEL}_{MODEL_DIMENSIONS}_{CHUNKER_VERSION}"
+)
 VECTORS_PATH = EMBED_DIR / "vectors.npy"
 CHUNKS_IDS_PATH = EMBED_DIR / "chunks_ids.json"
 META_PATH = EMBED_DIR / "meta.json"
