@@ -3,7 +3,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from coach.constant import CHUNKER_VERSION, DOCS_SCOPE
+from coach.constant import CHUNKER_VERSION, CHUNKS_FILE, DOCS_SCOPE
 
 # TODO for now, I will just read the markdown files from data/react-docs/learn only. Will extent to other directories later.
 docs_dir = Path(f"data/{DOCS_SCOPE}")
@@ -89,7 +89,7 @@ def ingest_main():
     print("\n" + "=" * 100)
     print("🚀 Running the Ingestion Script")
     print("=" * 100)
-    
+
     # Step 2.1: Read all the markdown files
     list_of_docs = []
     for md_file in sorted(docs_dir.glob("**/*.md")):
@@ -120,7 +120,7 @@ def ingest_main():
         "total_chunks": len(list_of_docs),
         "chunks": list_of_docs,
     }
-    with open("data/chunks.json", "w", encoding="utf-8") as f:
+    with open(CHUNKS_FILE, "w", encoding="utf-8") as f:
         json.dump(chunk_payload, f)
 
 

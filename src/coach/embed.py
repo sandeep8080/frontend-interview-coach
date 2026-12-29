@@ -3,7 +3,6 @@ import json
 import os
 import time
 from datetime import UTC, datetime
-from pathlib import Path
 
 import numpy as np
 from dotenv import load_dotenv
@@ -12,21 +11,17 @@ from google.genai import errors, types
 
 from coach.constant import (
     CHUNKER_VERSION,
+    CHUNKS_FILE,
+    CHUNKS_IDS_PATH,
     DOC_FORMAT,
     EMBED_BATCH_SIZE,
+    EMBED_DIR,
     EMBEDDING_MODEL,
+    META_PATH,
     MODEL_DIMENSIONS,
     QUERY_FORMAT,
+    VECTORS_PATH,
 )
-
-# Embeddings file paths
-embed_dir = Path(
-    f"data/embeddings/{EMBEDDING_MODEL}_{MODEL_DIMENSIONS}_{CHUNKER_VERSION}/"
-)
-vectors_path = embed_dir / "vectors.npy"
-chunks_ids_path = embed_dir / "chunks_ids.json"
-meta_path = embed_dir / "meta.json"
-chunk_file_path = Path("data/chunks.json")
 
 # Rate limits (429) and temporary server errors (5xx) are worth a retry; anything else is a real bug
 RETRYABLE = {429, 500, 502, 503, 504}
@@ -137,20 +132,20 @@ def normalize(vectors):
     return vectors / norms
 
 
-def build_meta(chunks):
+def build_meta(total_chunks, chunks_fingerprint):
     return {
         "created_at": datetime.now(UTC).isoformat(),
         "model": EMBEDDING_MODEL,
         "dimensions": MODEL_DIMENSIONS,
         "doc_format": DOC_FORMAT,
         "chunker_version": CHUNKER_VERSION,
-        "total_chunks": len(chunks),
-        "chunks_fingerprint": get_chunks_signature(chunks),
+        "total_chunks": total_chunks,
+        "chunks_fingerprint": chunks_fingerprint,
         "normalized": True,
     }
 
 
-def generate_embeddings(chunks) -> tuple[list, np.ndarray]:
+def generate_embeddings(chunks, chunks_fingerprint) -> tuple[list, np.ndarray]:
     print("📡 Calling the Google Embedding API to get the embeddings vectors")
     contents = prepare_corpus(chunks)
     chunks_ids = [chunk["chunk_id"] for chunk in chunks]
@@ -165,26 +160,28 @@ def generate_embeddings(chunks) -> tuple[list, np.ndarray]:
 
     # Save the normalized embeddings, then the IDs in the same row order, and meta.json LAST:
     # meta.json marks the set as complete, so a crashed run is never reused
-    embed_dir.mkdir(parents=True, exist_ok=True)
-    np.save(vectors_path, normalized_embeddings)
-    with chunks_ids_path.open("w", encoding="utf-8") as file:
+    EMBED_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(VECTORS_PATH, normalized_embeddings)
+    with CHUNKS_IDS_PATH.open("w", encoding="utf-8") as file:
         json.dump(chunks_ids, file)
-    with meta_path.open("w", encoding="utf-8") as file:
-        json.dump(build_meta(chunks), file, indent=2)
+    with META_PATH.open("w", encoding="utf-8") as file:
+        json.dump(build_meta(len(chunks), chunks_fingerprint), file, indent=2)
 
     return chunks_ids, normalized_embeddings
 
 
-def get_embeddings(chunks) -> tuple[list, np.ndarray]:
+def get_embeddings(chunks: list) -> tuple[list, np.ndarray]:
     """Chunk IDs and their vectors in the same row order. Reuses the saved set if nothing changed."""
-    if vectors_path.exists() and chunks_ids_path.exists() and meta_path.exists():
-        with meta_path.open("r", encoding="utf-8") as file:
+    chunks_fingerprint = get_chunks_signature(chunks)
+
+    if VECTORS_PATH.exists() and CHUNKS_IDS_PATH.exists() and META_PATH.exists():
+        with META_PATH.open("r", encoding="utf-8") as file:
             saved_meta_data = json.load(file)
 
         # If the chunks or the document format changed, generate new embeddings
-        if saved_meta_data.get("chunks_fingerprint") == get_chunks_signature(chunks):
-            saved_embeddings = np.load(vectors_path)
-            with chunks_ids_path.open("r", encoding="utf-8") as file:
+        if saved_meta_data.get("chunks_fingerprint") == chunks_fingerprint:
+            saved_embeddings = np.load(VECTORS_PATH)
+            with CHUNKS_IDS_PATH.open("r", encoding="utf-8") as file:
                 saved_ids = json.load(file)
             assert len(saved_ids) == saved_embeddings.shape[0], (
                 "chunks_ids.json and vectors.npy are out of sync"
@@ -192,7 +189,7 @@ def get_embeddings(chunks) -> tuple[list, np.ndarray]:
             print("Re-using the stored embeddings vectors")
             return saved_ids, saved_embeddings
 
-    return generate_embeddings(chunks)
+    return generate_embeddings(chunks, chunks_fingerprint)
 
 
 def get_query_embeddings(query: str) -> np.ndarray:
@@ -210,10 +207,10 @@ def main():
     print("🚀 Running the Embedding Script to embed the generated chunks")
     print("=" * 100)
 
-    if not chunk_file_path.is_file():
+    if not CHUNKS_FILE.is_file():
         raise FileNotFoundError("📁 Chunk file not found! Please run the ingest script")
 
-    with open(chunk_file_path, "r", encoding="utf-8") as file:
+    with open(CHUNKS_FILE, "r", encoding="utf-8") as file:
         data = json.load(file)
 
     chunks_ids, embeddings = get_embeddings(data["chunks"])

@@ -3,17 +3,15 @@ import json
 from datetime import UTC, datetime
 
 from coach.constant import (
+    BM25_SEARCH,
     CHUNKER_VERSION,
+    CHUNKS_FILE,
     DOCS_SCOPE,
     EVALS_SUMMARY_FILE_PATH,
     EVALS_VERSION,
-    SEARCH_METHOD,
     K,
 )
-from coach.search import search
-
-RUN_ID = f"{datetime.now(UTC).strftime('%Y-%m-%d_%H-%M-%S')}__{SEARCH_METHOD}_{CHUNKER_VERSION}"
-
+from coach.search import SearchEngine
 
 # "learn" when DOCS_SCOPE is "react-docs/learn": the part of react.dev we have ingested
 SCOPE = DOCS_SCOPE.split("react-docs/")[-1]
@@ -97,20 +95,34 @@ def avg_metrics(data):
 
 # Stage 4: Run evals
 def evals_main():
-    # What this run is testing, e.g. uv run evals --notes "D-007: embeddings v1"
+
+    print("\n" + "=" * 100)
+    print("🚀 Running Evals Script")
+    print("=" * 100)
+
+    # What this run is testing, e.g. uv run evals --mode vector --notes "Run description"
     parser = argparse.ArgumentParser(description="Run the retrieval evals")
+    parser.add_argument(
+        "--mode", default=f"{BM25_SEARCH}", help="Please define the search mode"
+    )
     parser.add_argument("--notes", default="", help="Saved in the summary row")
     args = parser.parse_args()
+    print(args)
 
-    # Step 4.1: Load the evals
+    # Step 4.1: Load the evals & initialize the search engine
     questions_list = get_evals()
+    engine = SearchEngine(
+        CHUNKS_FILE, args.mode
+    )  # will only loads, the chunks & vectors once
+
+    RUN_ID = f"{datetime.now(UTC).strftime('%Y-%m-%d_%H-%M-%S')}__{args.mode}_{CHUNKER_VERSION}"
 
     # Step 4.2: Run the filtered evals & cal metrics for Evaluating the search results & capture it for each question
     run_summary = {"run_id": RUN_ID, "data": []}
     for question in questions_list:
-        searched_chunks = search(question["question"], SEARCH_METHOD)
+        searched_chunks = engine.search(question["question"])
 
-        # we are cal recall@k, hit@k & MRR@k metrics
+        # calculating recall@k, hit@k & MRR@k metrics
         # Score against the pages that can actually be found in the ingested docs
         recall_score = cal_recall(question["in_scope_pages"], searched_chunks)
         data = first_correct_item_from_search(
@@ -139,7 +151,7 @@ def evals_main():
     overall_summary = {
         "run_id": RUN_ID,
         "config": {
-            "search": SEARCH_METHOD,
+            "search": args.mode,
             "chunker_version": CHUNKER_VERSION,
             "top_k": K,
         },
@@ -164,7 +176,4 @@ def evals_main():
 
 
 if __name__ == "__main__":
-    print("\n" + "=" * 100)
-    print("🚀 Running Evals Script")
-    print("=" * 100)
     evals_main()

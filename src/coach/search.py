@@ -1,11 +1,19 @@
 import json
 import re
+from pathlib import Path
 
 import numpy as np
 from rank_bm25 import BM25Plus
 
-from coach.constant import SEARCH_METHOD, SEARCH_METHODS, K
-from coach.embed import get_embeddings, get_query_embeddings
+from coach.constant import (
+    BM25_SEARCH,
+    CHUNKS_FILE,
+    HYBRID_SEARCH,
+    SEARCH_MODES,
+    VECTOR_SEARCH,
+    K,
+)
+from coach.embed import get_chunks_signature, get_embeddings, get_query_embeddings
 
 # Extract alphanumeric word tokens, stripping punctuation and whitespace
 TOKEN = re.compile(r"\w+")
@@ -16,51 +24,83 @@ def tokenize(text: str) -> list[str]:
     return TOKEN.findall(text.lower())
 
 
-def load_chunk_file():
-    with open("data/chunks.json", "r", encoding="utf-8") as f:
+def load_chunk_file(chunk_path: Path = CHUNKS_FILE):
+    with open(chunk_path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
-def vector_search(query: str, chunks: list, k: int) -> list:
-    chunk_ids, chunks_vector = get_embeddings(chunks)
-    query_vector = get_query_embeddings(query)
+class SearchEngine:
+    def __init__(self, chunk_path, search_mode):
+        # Load once, chunks, chunks_ids, fingerprint, vectors, bm25
+        self.search_mode = search_mode
+        self.chunks = load_chunk_file(chunk_path)["chunks"]
+        self.chunks_fingerprint = None
+        self.chunk_ids = None
+        self.vectors = None
+        self.bm25 = None
 
-    # Both sides are normalized, so the dot product IS the cosine similarity
-    scores = chunks_vector @ query_vector
-    top_indices = np.argsort(scores)[::-1][:k]
+        if search_mode not in SEARCH_MODES:
+            raise ValueError(
+                f"Unsupported search method: {search_mode} (expected one of {SEARCH_MODES})"
+            )
 
-    # Look chunks up by ID, never by position
-    chunk_by_id = {chunk["chunk_id"]: chunk for chunk in chunks}
-    return [chunk_by_id[chunk_ids[index]] for index in top_indices]
+        if search_mode in (VECTOR_SEARCH, HYBRID_SEARCH):
+            self.chunk_ids, self.vectors = get_embeddings(self.chunks)
 
+        if search_mode in (HYBRID_SEARCH, BM25_SEARCH):
+            """Tokenization & initialization of the chunks will only happens once"""
 
-def bm25_search(query: str, chunks: list, k: int) -> list:
-    # Tokenize the chunks to a corpus which can be used to search the query
-    tokenized_corpus = [tokenize(f"{chunk['heading'] or ''} {chunk['text'] or ''}") for chunk in chunks]
+            # Tokenize the chunks to a corpus which can be used to search the query
+            tokenized_corpus = [
+                tokenize(f"{chunk['heading'] or ''} {chunk['text'] or ''}")
+                for chunk in self.chunks
+            ]
 
-    # BM25Plus keeps every word's IDF positive, so rarer words always weigh more
-    # (BM25Okapi's epsilon floor made "is"/"how" outweigh "jsx"; see D-004)
-    bm25 = BM25Plus(tokenized_corpus)
-    return bm25.get_top_n(tokenize(query), chunks, k)
+            # BM25Plus keeps every word's IDF positive, so rarer words always weigh more
+            # (BM25Okapi's epsilon floor made "is"/"how" outweigh "jsx"; see D-004)
+            self.bm25 = BM25Plus(tokenized_corpus)
 
+    # Stage 3: Search the query in the chunks and return the top k relevant chunks
+    def search(self, query: str, k: int = K) -> list:
 
-# Stage 3: Search the query in the chunks and return the top k relevant chunks
-def search(query: str, search_method: str = SEARCH_METHOD, k: int = K) -> list:
-    if search_method not in SEARCH_METHODS:
-        raise ValueError(f"Unsupported search method: {search_method} (expected one of {SEARCH_METHODS})")
+        if self.search_mode == VECTOR_SEARCH:
+            return self.vector_search(query, k)
+        elif self.search_mode == BM25_SEARCH:
+            return self.bm25_search(query, k)
+        else:
+            raise NotImplementedError(
+                f"The search mode {self.search_mode} in not implemented yet"
+            )
 
-    chunks = load_chunk_file()["chunks"]
-    if search_method == "vector":
-        return vector_search(query, chunks, k)
-    return bm25_search(query, chunks, k)
+    def bm25_search(self, query: str, k: int) -> list:
+        if self.bm25 is not None:
+            return self.bm25.get_top_n(tokenize(query), self.chunks, k)
+
+        raise ValueError("BM25 instance is not created!!")
+
+    def vector_search(self, query: str, k: int) -> list:
+        if self.chunk_ids is None or self.vectors is None:
+            raise ValueError("Vector search is not initialized")
+
+        query_vector = get_query_embeddings(query)
+
+        # Both sides are normalized, so the dot product IS the cosine similarity
+        scores = self.vectors @ query_vector
+        top_indices = np.argsort(scores)[::-1][:k]
+
+        # Look chunks up by ID, never by position
+        chunk_by_id = {chunk["chunk_id"]: chunk for chunk in self.chunks}
+        return [chunk_by_id[self.chunk_ids[index]] for index in top_indices]
 
 
 def main():
+    search_mode = VECTOR_SEARCH
     print("\n" + "=" * 100)
-    print(f"🚀 Running the search script in terminal ({SEARCH_METHOD})")
+    print(f"🚀 Running the ({search_mode.capitalize()}) search")
     print("=" * 100)
     mock_query = "What are props?"
-    for position, chunk in enumerate(search(mock_query), start=1):
+    engine = SearchEngine(CHUNKS_FILE, search_mode)
+    for position, chunk in enumerate(engine.search(mock_query), start=1):
         print(position, chunk["file_path"], "→", chunk["sub_heading"])
 
 
