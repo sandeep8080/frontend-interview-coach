@@ -1,5 +1,6 @@
-# Setting the value of K
-K = 5
+from pathlib import Path
+
+K = 5  # Setting the value of K
 CHUNKER_VERSION = "v1"
 DOCS_SCOPE = "react-docs/learn"
 TEST_DOCS_SCOPE = "react-docs/test"
@@ -8,9 +9,25 @@ EVALS_SUMMARY_FILE_PATH = "evals/results/summary.jsonl"
 EMBEDDING_MODEL = "gemini-embedding-2"
 MODEL_DIMENSIONS = 3072
 EMBED_BATCH_SIZE = 100
+
+# Directories & File paths
+DATA_DIR = Path("data")
+CHUNKS_FILE = DATA_DIR / "chunks.json"
+# Embeddings file paths
+EMBED_DIR = Path(
+    f"data/embeddings/{EMBEDDING_MODEL}_{MODEL_DIMENSIONS}_{CHUNKER_VERSION}/"
+)
+VECTORS_PATH = EMBED_DIR / "vectors.npy"
+CHUNKS_IDS_PATH = EMBED_DIR / "chunks_ids.json"
+META_PATH = EMBED_DIR / "meta.json"
+
+
 # Which search method runs, and the allowed values
-SEARCH_METHODS = ("bm25plus", "vector")
-SEARCH_METHOD = "vector"
+VECTOR_SEARCH = "vector"
+BM25_SEARCH = "bm25plus"
+HYBRID_SEARCH = "hybrid"
+SEARCH_MODES = (VECTOR_SEARCH, BM25_SEARCH, HYBRID_SEARCH)
+
 # The formats documented for gemini-embedding-2 retrieval (task_type isn't supported by this model)
 DOC_FORMAT = "title: {title} | text: {text}"
 QUERY_FORMAT = "task: question answering | query: {query}"
