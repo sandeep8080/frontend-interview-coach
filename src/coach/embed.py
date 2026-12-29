@@ -171,11 +171,13 @@ def generate_embeddings(chunks, chunks_fingerprint) -> tuple[list, np.ndarray]:
     return chunks_ids, normalized_embeddings
 
 
-def get_embeddings(chunks: list, chunks_fingerprint: str) -> tuple[list, np.ndarray]:
+def get_embeddings(chunks: list) -> tuple[list, np.ndarray]:
     """Chunk IDs and their vectors in the same row order. Reuses the saved set if nothing changed."""
     if VECTORS_PATH.exists() and CHUNKS_IDS_PATH.exists() and META_PATH.exists():
         with META_PATH.open("r", encoding="utf-8") as file:
             saved_meta_data = json.load(file)
+
+        chunks_fingerprint = get_chunks_signature(chunks)
 
         # If the chunks or the document format changed, generate new embeddings
         if saved_meta_data.get("chunks_fingerprint") == chunks_fingerprint:
@@ -212,9 +214,7 @@ def main():
     with open(CHUNKS_FILE, "r", encoding="utf-8") as file:
         data = json.load(file)
 
-    chunk_signature = get_chunks_signature(data["chunks"])
-
-    chunks_ids, embeddings = get_embeddings(data["chunks"], chunk_signature)
+    chunks_ids, embeddings = get_embeddings(data["chunks"])
     print(
         f"{len(data['chunks'])} chunks -> {len(chunks_ids)} vectors of {embeddings.shape[1]} dimensions"
     )

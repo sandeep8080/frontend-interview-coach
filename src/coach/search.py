@@ -45,10 +45,7 @@ class SearchEngine:
             )
 
         if search_mode in (VECTOR_SEARCH, HYBRID_SEARCH):
-            self.chunks_fingerprint = get_chunks_signature(self.chunks)
-            self.chunk_ids, self.vectors = get_embeddings(
-                self.chunks, self.chunks_fingerprint
-            )
+            self.chunk_ids, self.vectors = get_embeddings(self.chunks)
 
         if search_mode in (HYBRID_SEARCH, BM25_SEARCH):
             """Tokenization & initialization of the chunks will only happens once"""
@@ -76,7 +73,7 @@ class SearchEngine:
             )
 
     def bm25_search(self, query: str, k: int) -> list:
-        if self.bm25 != None:
+        if self.bm25 is not None:
             return self.bm25.get_top_n(tokenize(query), self.chunks, k)
 
         raise ValueError("BM25 instance is not created!!")
@@ -97,7 +94,7 @@ class SearchEngine:
 
 
 def main():
-    search_mode = BM25_SEARCH
+    search_mode = VECTOR_SEARCH
     print("\n" + "=" * 100)
     print(f"🚀 Running the ({search_mode.capitalize()}) search")
     print("=" * 100)
