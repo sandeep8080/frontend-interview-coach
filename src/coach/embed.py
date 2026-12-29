@@ -22,6 +22,7 @@ from coach.constant import (
     QUERY_FORMAT,
     VECTORS_PATH,
 )
+from coach.ui import banner, progress, status
 
 # Rate limits (429) and temporary server errors (5xx) are worth a retry; anything else is a real bug
 RETRYABLE = {429, 500, 502, 503, 504}
@@ -101,6 +102,7 @@ def embed_all(contents: list):
         batch_contents = contents[start : start + EMBED_BATCH_SIZE]
         batch_vectors = embed_batch(batch_contents)
         all_embeddings.extend(batch_vectors)
+        progress(len(all_embeddings), len(contents), "chunks embedded")
 
         # Pause for 60 seconds between API calls (free tier per-minute limits)
         # Do not pause after the last API call
@@ -117,9 +119,7 @@ def get_chunks_signature(chunks) -> str:
     """
     digest = hashlib.sha256()
     for chunk in chunks:
-        digest.update(
-            f"{chunk['chunk_id']}\n{document_text(chunk)}\n\x1e\n".encode("utf-8")
-        )
+        digest.update(f"{chunk['chunk_id']}\n{document_text(chunk)}\n\x1e\n".encode())
     return digest.hexdigest()[:12]
 
 
@@ -203,9 +203,7 @@ def get_query_embeddings(query: str) -> np.ndarray:
 
 
 def main():
-    print("\n" + "=" * 100)
-    print("🚀 Running the Embedding Script to embed the generated chunks")
-    print("=" * 100)
+    banner("Running the Embedding Script to embed the generated chunks")
 
     if not CHUNKS_FILE.is_file():
         raise FileNotFoundError("📁 Chunk file not found! Please run the ingest script")
@@ -213,10 +211,9 @@ def main():
     with open(CHUNKS_FILE, "r", encoding="utf-8") as file:
         data = json.load(file)
 
-    chunks_ids, embeddings = get_embeddings(data["chunks"])
-    print(
-        f"{len(data['chunks'])} chunks -> {len(chunks_ids)} vectors of {embeddings.shape[1]} dimensions"
-    )
+    with status("Getting the embeddings") as step:
+        chunks_ids, embeddings = get_embeddings(data["chunks"])
+        step.detail = f"{len(chunks_ids)} vectors of {embeddings.shape[1]} dimensions"
 
 
 if __name__ == "__main__":

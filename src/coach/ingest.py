@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from coach.constant import CHUNKER_VERSION, CHUNKS_FILE, DOCS_SCOPE
+from coach.ui import banner, status
 
 # TODO for now, I will just read the markdown files from data/react-docs/learn only. Will extent to other directories later.
 docs_dir = Path(f"data/{DOCS_SCOPE}")
@@ -86,42 +87,43 @@ def split_markdown_into_chunks_str(content: str):
 
 # Step 2: Turn the docs into chunks
 def ingest_main():
-    print("\n" + "=" * 100)
-    print("🚀 Running the Ingestion Script")
-    print("=" * 100)
+    banner("Running the Ingestion Script")
 
-    # Step 2.1: Read all the markdown files
-    list_of_docs = []
-    for md_file in sorted(docs_dir.glob("**/*.md")):
-        docs_details = {}
-        content = md_file.read_text(encoding="utf-8")
-        # Call the function to split the content into chunks
-        chunks_data = split_markdown_into_chunks_str(content)
+    with status("Ingesting the docs into chunks") as step:
+        # Step 2.1: Read all the markdown files
+        list_of_docs = []
+        md_files = sorted(docs_dir.glob("**/*.md"))
+        for md_file in md_files:
+            content = md_file.read_text(encoding="utf-8")
+            # Call the function to split the content into chunks
+            chunks_data = split_markdown_into_chunks_str(content)
 
-        # e.g. "learn/react-compiler/installation" for data/react-docs/learn/react-compiler/installation.md
-        page_id = str(md_file.relative_to(docs_dir.parent)).removesuffix(".md")
-        chunk_ids = make_chunk_ids(page_id, chunks_data["chunks"])
+            # e.g. "learn/react-compiler/installation" for data/react-docs/learn/react-compiler/installation.md
+            page_id = str(md_file.relative_to(docs_dir.parent)).removesuffix(".md")
+            chunk_ids = make_chunk_ids(page_id, chunks_data["chunks"])
 
-        # Step 2.3: Store all the content in the list (.json file)
-        for chunk_id, chunk in zip(chunk_ids, chunks_data["chunks"]):
-            docs_details = {
-                "file_path": str(md_file),
-                "chunk_id": chunk_id,
-                "heading": chunks_data["title"],
-                "sub_heading": chunk["sub_heading"],
-                "text": chunk["text"],
-            }
-            list_of_docs.append(docs_details)
+            # Step 2.3: Store all the content in the list (.json file)
+            for chunk_id, chunk in zip(chunk_ids, chunks_data["chunks"]):
+                docs_details = {
+                    "file_path": str(md_file),
+                    "chunk_id": chunk_id,
+                    "heading": chunks_data["title"],
+                    "sub_heading": chunk["sub_heading"],
+                    "text": chunk["text"],
+                }
+                list_of_docs.append(docs_details)
 
-    # Step 2.4: Save the list of docs to a JSON file
-    chunk_payload = {
-        "version": CHUNKER_VERSION,
-        "created_at": datetime.now(UTC).isoformat(),
-        "total_chunks": len(list_of_docs),
-        "chunks": list_of_docs,
-    }
-    with open(CHUNKS_FILE, "w", encoding="utf-8") as f:
-        json.dump(chunk_payload, f)
+        # Step 2.4: Save the list of docs to a JSON file
+        chunk_payload = {
+            "version": CHUNKER_VERSION,
+            "created_at": datetime.now(UTC).isoformat(),
+            "total_chunks": len(list_of_docs),
+            "chunks": list_of_docs,
+        }
+        with open(CHUNKS_FILE, "w", encoding="utf-8") as f:
+            json.dump(chunk_payload, f)
+
+        step.detail = f"{len(list_of_docs)} chunks from {len(md_files)} pages -> {CHUNKS_FILE.name}"
 
 
 if __name__ == "__main__":
