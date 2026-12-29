@@ -13,7 +13,8 @@ from coach.constant import (
     VECTOR_SEARCH,
     K,
 )
-from coach.embed import get_chunks_signature, get_embeddings, get_query_embeddings
+from coach.embed import get_embeddings, get_query_embeddings
+from coach.ui import banner, status
 
 # Extract alphanumeric word tokens, stripping punctuation and whitespace
 TOKEN = re.compile(r"\w+")
@@ -34,7 +35,6 @@ class SearchEngine:
         # Load once, chunks, chunks_ids, fingerprint, vectors, bm25
         self.search_mode = search_mode
         self.chunks = load_chunk_file(chunk_path)["chunks"]
-        self.chunks_fingerprint = None
         self.chunk_ids = None
         self.vectors = None
         self.bm25 = None
@@ -95,12 +95,17 @@ class SearchEngine:
 
 def main():
     search_mode = VECTOR_SEARCH
-    print("\n" + "=" * 100)
-    print(f"🚀 Running the ({search_mode.capitalize()}) search")
-    print("=" * 100)
+    banner(f"Running the ({search_mode.capitalize()}) search")
     mock_query = "What are props?"
-    engine = SearchEngine(CHUNKS_FILE, search_mode)
-    for position, chunk in enumerate(engine.search(mock_query), start=1):
+
+    with status("Loading the search engine"):
+        engine = SearchEngine(CHUNKS_FILE, search_mode)
+
+    with status(f"Searching: {mock_query}") as step:
+        results = engine.search(mock_query)
+        step.detail = f"{len(results)} results"
+
+    for position, chunk in enumerate(results, start=1):
         print(position, chunk["file_path"], "→", chunk["sub_heading"])
 
 

@@ -12,6 +12,7 @@ from coach.constant import (
     K,
 )
 from coach.search import SearchEngine
+from coach.ui import banner, progress, status
 
 # "learn" when DOCS_SCOPE is "react-docs/learn": the part of react.dev we have ingested
 SCOPE = DOCS_SCOPE.split("react-docs/")[-1]
@@ -95,10 +96,7 @@ def avg_metrics(data):
 
 # Stage 4: Run evals
 def evals_main():
-
-    print("\n" + "=" * 100)
-    print("🚀 Running Evals Script")
-    print("=" * 100)
+    banner("Running Evals Script")
 
     # What this run is testing, e.g. uv run evals --mode vector --notes "Run description"
     parser = argparse.ArgumentParser(description="Run the retrieval evals")
@@ -107,20 +105,21 @@ def evals_main():
     )
     parser.add_argument("--notes", default="", help="Saved in the summary row")
     args = parser.parse_args()
-    print(args)
 
     # Step 4.1: Load the evals & initialize the search engine
     questions_list = get_evals()
-    engine = SearchEngine(
-        CHUNKS_FILE, args.mode
-    )  # will only loads, the chunks & vectors once
+    with status(f"Loading the search engine ({args.mode})"):
+        engine = SearchEngine(
+            CHUNKS_FILE, args.mode
+        )  # will only loads, the chunks & vectors once
 
     RUN_ID = f"{datetime.now(UTC).strftime('%Y-%m-%d_%H-%M-%S')}__{args.mode}_{CHUNKER_VERSION}"
 
     # Step 4.2: Run the filtered evals & cal metrics for Evaluating the search results & capture it for each question
     run_summary = {"run_id": RUN_ID, "data": []}
-    for question in questions_list:
+    for number, question in enumerate(questions_list, start=1):
         searched_chunks = engine.search(question["question"])
+        progress(number, len(questions_list), question["id"])
 
         # calculating recall@k, hit@k & MRR@k metrics
         # Score against the pages that can actually be found in the ingested docs
@@ -164,15 +163,22 @@ def evals_main():
         "notes": args.notes,
     }
 
-    with open(
-        f"evals/results/runs/{RUN_ID}.json",
-        "w",
-        encoding="utf-8",
-    ) as f:
-        json.dump(run_summary, f)
+    with status("Saving the run") as step:
+        with open(
+            f"evals/results/runs/{RUN_ID}.json",
+            "w",
+            encoding="utf-8",
+        ) as f:
+            json.dump(run_summary, f)
 
-    with open(EVALS_SUMMARY_FILE_PATH, "a", encoding="utf-8") as f:
-        f.write(json.dumps(overall_summary) + "\n")
+        with open(EVALS_SUMMARY_FILE_PATH, "a", encoding="utf-8") as f:
+            f.write(json.dumps(overall_summary) + "\n")
+
+        step.detail = (
+            f"hit@{K} {avg_data['avg_hit_score']:.3f} | "
+            f"recall@{K} {avg_data['avg_recall_score']:.3f} | "
+            f"MRR@{K} {avg_data['avg_mrr_score']:.3f} | {RUN_ID}"
+        )
 
 
 if __name__ == "__main__":
