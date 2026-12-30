@@ -211,13 +211,13 @@
   },
   {
     "id": "Q-019",
-    "question": "Why we should not pass array index as a 'key' in dynamic lists in React?",
+    "question": "In `useEffect(() => { logVisit(url, cart.length); }, [url, cart.length]);`, adding an item to the cart logs a duplicate page visit even though `url` did not change. How do you read the latest `cart.length` only when `url` changes, without suppressing the exhaustive-deps linter?",
     "expected_pages": [
-      "https://react.dev/learn/rendering-lists",
-      "https://react.dev/learn/preserving-and-resetting-state"
+      "https://react.dev/learn/separating-events-from-effects",
+      "https://react.dev/reference/react/useEffectEvent"
     ],
     "type": "answerable",
-    "topic": "internals",
+    "topic": "effects",
     "difficulty": "medium"
   },
   {
@@ -225,8 +225,7 @@
     "question": "What are `SyntheticEvent` in React?",
     "expected_pages": [
       "https://react.dev/reference/react-dom/components/common",
-      "https://react.dev/learn/responding-to-events",
-      "https://react.dev/learn/typescript"
+      "https://react.dev/learn/responding-to-events"
     ],
     "type": "answerable",
     "topic": "internals",
@@ -248,8 +247,7 @@
     "expected_pages": [
       "https://react.dev/reference/react-dom/components/input",
       "https://react.dev/reference/react/memo",
-      "https://react.dev/reference/react/useDeferredValue",
-      "https://react.dev/learn/choosing-the-state-structure"
+      "https://react.dev/reference/react/useDeferredValue"
     ],
     "type": "answerable",
     "topic": "components",
@@ -267,7 +265,7 @@
     "id": "Q-024",
     "question": "What are higher-order components in React?",
     "expected_pages": [],
-    "type": "unanswerable",
+    "type": "out-of-scope",
     "topic": "components",
     "difficulty": "hard"
   },
@@ -297,12 +295,37 @@
   {
     "id": "Q-027",
     "question": "What is component composition in React, and how does it differ from inheritance?",
+    "expected_pages": ["https://react.dev/learn/passing-props-to-a-component"],
+    "type": "answerable",
+    "topic": "components",
+    "difficulty": "hard"
+  },
+  {
+    "id": "Q-028",
+    "question": "What should be the output of `const handleClick = async () => { setCount(count + 1); await Promise.resolve(); setCount((c) => c + 1); setCount(count + 1); }` when the user calls handleClick once?",
     "expected_pages": [
-      "https://react.dev/learn/passing-props-to-a-component",
-      "https://react.dev/learn/passing-data-deeply-with-context"
+      "https://react.dev/learn/queueing-a-series-of-state-updates"
     ],
     "type": "answerable",
     "topic": "components",
+    "difficulty": "hard"
+  },
+  {
+    "id": "Q-029",
+    "question": "How does an event loop work",
+    "expected_pages": [],
+    "type": "out-of-scope",
+    "topic": "internals",
+    "difficulty": "hard"
+  },
+  {
+    "id": "Q-030",
+    "question": "In `function Form() { const [count, setCount] = useState(0); function TextField() { const [text, setText] = useState(''); return <input value={text} onChange={e => setText(e.target.value)} />; } return <><button onClick={() => setCount(count + 1)}>{count}</button><TextField /></>; }`, why does typing in `<TextField />` and then clicking the button wipe out the input text and lose focus?",
+    "expected_pages": [
+      "https://react.dev/learn/preserving-and-resetting-state"
+    ],
+    "type": "answerable",
+    "topic": "internals",
     "difficulty": "hard"
   }
 ]
