@@ -8,6 +8,7 @@ from rank_bm25 import BM25Plus
 from coach.constant import (
     BM25_SEARCH,
     CHUNKS_FILE,
+    FUSION_K,
     HYBRID_SEARCH,
     SEARCH_MODES,
     VECTOR_SEARCH,
@@ -28,6 +29,21 @@ def tokenize(text: str) -> list[str]:
 def load_chunk_file(chunk_path: Path = CHUNKS_FILE):
     with open(chunk_path, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+def reciprocal_rank_fusion(ranked_list: list, k: int) -> list:
+    scores = {}
+    chunks_by_ids = {}
+    for rank, chunk in enumerate(ranked_list):
+        chunk_id = chunk["chunk_id"]
+        chunks_by_ids[chunk_id] = chunk
+        if chunk_id in scores:
+            scores[chunk_id] += 1 / (k + rank + 1)
+        else:
+            scores[chunk_id] = 1 / (k + rank + 1)
+
+    sorted_scores = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+    return [chunks_by_ids[id] for id, _ in sorted_scores]
 
 
 class SearchEngine:
@@ -68,9 +84,13 @@ class SearchEngine:
         elif self.search_mode == BM25_SEARCH:
             return self.bm25_search(query, k)
         else:
-            raise NotImplementedError(
-                f"The search mode {self.search_mode} in not implemented yet"
+            # For hybrid search
+            vector_results = self.vector_search(query, k)
+            bm25_results = self.bm25_search(query, k)
+            fused_results = reciprocal_rank_fusion(
+                [*vector_results, *bm25_results], k=FUSION_K
             )
+            return fused_results
 
     def bm25_search(self, query: str, k: int) -> list:
         if self.bm25 is not None:
@@ -94,9 +114,10 @@ class SearchEngine:
 
 
 def main():
-    search_mode = VECTOR_SEARCH
+    search_mode = HYBRID_SEARCH
     banner(f"Running the ({search_mode.capitalize()}) search")
-    mock_query = "What are props?"
+    # mock_query = "What are props?"
+    mock_query = "Why does the useEffect run twice in development mode in React?"
 
     with status("Loading the search engine"):
         engine = SearchEngine(CHUNKS_FILE, search_mode)

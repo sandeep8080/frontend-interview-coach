@@ -1,6 +1,7 @@
 from pathlib import Path
 
 K = 5  # Setting the value of K
+FUSION_K = 60  # For RRF
 CHUNKER_VERSION = "v1"
 DOCS_SCOPE = "react-docs/learn"
 TEST_DOCS_SCOPE = "react-docs/test"
