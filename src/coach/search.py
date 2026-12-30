@@ -34,13 +34,14 @@ def load_chunk_file(chunk_path: Path = CHUNKS_FILE):
 def reciprocal_rank_fusion(ranked_list: list, k: int) -> list:
     scores = {}
     chunks_by_ids = {}
-    for rank, chunk in enumerate(ranked_list):
-        chunk_id = chunk["chunk_id"]
-        chunks_by_ids[chunk_id] = chunk
-        if chunk_id in scores:
-            scores[chunk_id] += 1 / (k + rank + 1)
-        else:
-            scores[chunk_id] = 1 / (k + rank + 1)
+    for list in ranked_list:
+        for rank, chunk in enumerate(list):
+            chunk_id = chunk["chunk_id"]
+            chunks_by_ids[chunk_id] = chunk
+            if chunk_id in scores:
+                scores[chunk_id] += 1 / (k + rank + 1)
+            else:
+                scores[chunk_id] = 1 / (k + rank + 1)
 
     sorted_scores = sorted(scores.items(), key=lambda x: x[1], reverse=True)
     return [chunks_by_ids[id] for id, _ in sorted_scores]
@@ -88,9 +89,9 @@ class SearchEngine:
             vector_results = self.vector_search(query, k)
             bm25_results = self.bm25_search(query, k)
             fused_results = reciprocal_rank_fusion(
-                [*vector_results, *bm25_results], k=FUSION_K
+                [vector_results, bm25_results], k=FUSION_K
             )
-            return fused_results
+            return fused_results[:k]
 
     def bm25_search(self, query: str, k: int) -> list:
         if self.bm25 is not None:
