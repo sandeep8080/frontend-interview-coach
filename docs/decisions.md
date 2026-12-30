@@ -73,3 +73,12 @@
 **Also:** chunk IDs now come from the file path plus the section, e.g. `learn/synchronizing-with-effects#how-to-write-an-effect`. Title-based IDs collided: `learn/installation` and `learn/react-compiler/installation` are both titled "Installation".
 **Known limitations:** 6 chunks are over the model's 8,192-token input limit and are cut off silently. With hit@5 at 1.0, eval e1 is too easy to show further gains; e2 needs harder questions.
 **Revisit when:** Step 6 (hybrid search: Q-016 is the case BM25 wins), Stage 4 (pgvector's index limit), and when the eval set grows.
+
+## D-008 Evals: Updated evals question set to version e2 
+**Date:** 2026-12-30 **Status:** Accepted
+
+**Context:** The problem was after the vector search D-007, the e1 evals are maxed out of you check the [last vector search run on e1](../evals/results/summary.jsonl). For further steps needed a new evals to judge the BM25 vs vectors searches and see what works best in what use-cases.
+**Decision:** Added a number of different kind of question ranging from, direct, use-cases bases, conceptual onces, in oder to see which search suites what kind of question. 
+**Alternatives:**
+**Evidence:** Vector wins 10 abstract, vocabulary-gap questions (including Q-009, Q-012, Q-020, Q-027, and Q-028), while BM25 wins 3: Q-016 (1st vs. 5th), Q-019 (1st vs. 3rd), and Q-025 (1st vs. not found).
+**Revisit:**
