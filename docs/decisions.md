@@ -82,3 +82,12 @@
 **Alternatives:**
 **Evidence:** Vector wins 10 abstract, vocabulary-gap questions (including Q-009, Q-012, Q-020, Q-027, and Q-028), while BM25 wins 3: Q-016 (1st vs. 5th), Q-019 (1st vs. 3rd), and Q-025 (1st vs. not found).
 **Revisit:**
+
+## D-009 Hybrid Search: Add the search along with RRF 
+**Date:** 2026-12-30 **Status:** Accepted
+
+**Context:** The problem questions are mixed of type where we see for some the vector search excels & for some the BM25 search excels. Basically both searches have its props & cons.
+**Decision:** Added a new mode called hybrid search, with a RRF (Reciprocal rank fusion) logic to basically combine & ranked the chunks from both the searches. Skip, HyDE & Re-ranking due to cost constrains.  
+**Alternatives:**
+**Evidence:** Have seen, the improvement in all the metrics. 
+**Revisit:**
