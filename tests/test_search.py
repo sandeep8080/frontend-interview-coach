@@ -2,7 +2,7 @@ import pytest
 
 from coach import embed, search
 from coach.constant import BM25_SEARCH, HYBRID_SEARCH, VECTOR_SEARCH
-from coach.search import SearchEngine, tokenize
+from coach.search import SearchEngine, reciprocal_rank_fusion, tokenize
 
 PROPS_ID = "learn/passing-props-to-a-component#intro"
 
@@ -46,16 +46,45 @@ class TestVectorSearch:
 class TestSearchEngine:
     def test_respects_k(self, chunks_file):
         engine = SearchEngine(chunks_file, BM25_SEARCH)
-        assert len(engine.search("component", k=2)) == 2
+        assert len(engine.search("component", top_k=2)) == 2
 
     def test_unknown_mode_raises(self, chunks_file):
         with pytest.raises(ValueError):
             SearchEngine(chunks_file, "keyword")
 
-    def test_hybrid_is_not_implemented_yet(self, chunks_file, fake_api):
+
+class TestHybridSearch:
+    def test_rrf_ranks_count_within_each_list(self):
+        a, b, c = ({"chunk_id": name} for name in "abc")
+        # b is 2nd in both lists, a is 1st in only one: agreement wins
+        fused = reciprocal_rank_fusion([[a, b], [c, b]], rrf_k=60)
+        assert fused[0]["chunk_id"] == "b"
+
+    def test_returns_at_most_top_k(self, chunks_file, fake_api):
         engine = SearchEngine(chunks_file, HYBRID_SEARCH)
-        with pytest.raises(NotImplementedError):
-            engine.search("props")
+        assert len(engine.search("props", top_k=2)) == 2
+
+    def test_fetches_candidates_before_fusion(self, chunks_file, fake_api, monkeypatch):
+        engine = SearchEngine(chunks_file, HYBRID_SEARCH, candidates_k=3)
+        requested = []
+        for method in ("vector_search", "bm25_search"):
+            original = getattr(engine, method)
+            monkeypatch.setattr(
+                engine,
+                method,
+                lambda query, k, original=original: (
+                    requested.append(k) or original(query, k)
+                ),
+            )
+
+        engine.search("props", top_k=2)
+
+        assert requested == [3, 3]
+
+    def test_finds_best_match_first(self, chunks_file, fake_api):
+        engine = SearchEngine(chunks_file, HYBRID_SEARCH)
+        results = engine.search("How do I pass props to a component?")
+        assert results[0]["chunk_id"] == PROPS_ID
 
 
 class TestSearchMain:

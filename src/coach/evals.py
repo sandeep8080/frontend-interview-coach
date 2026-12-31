@@ -4,12 +4,15 @@ from datetime import UTC, datetime
 
 from coach.constant import (
     BM25_SEARCH,
+    CANDIDATES_K,
     CHUNKER_VERSION,
     CHUNKS_FILE,
     DOCS_SCOPE,
     EVALS_SUMMARY_FILE_PATH,
     EVALS_VERSION,
-    K,
+    HYBRID_SEARCH,
+    RRF_K,
+    TOP_K,
 )
 from coach.search import SearchEngine
 from coach.ui import banner, progress, status
@@ -103,6 +106,12 @@ def evals_main():
     parser.add_argument(
         "--mode", default=f"{BM25_SEARCH}", help="Please define the search mode"
     )
+    parser.add_argument(
+        "--candidates",
+        type=int,
+        default=CANDIDATES_K,
+        help="Hybrid only: results each method fetches before fusion",
+    )
     parser.add_argument("--notes", default="", help="Saved in the summary row")
     args = parser.parse_args()
 
@@ -110,7 +119,7 @@ def evals_main():
     questions_list = get_evals()
     with status(f"Loading the search engine ({args.mode})"):
         engine = SearchEngine(
-            CHUNKS_FILE, args.mode
+            CHUNKS_FILE, args.mode, candidates_k=args.candidates
         )  # will only loads, the chunks & vectors once
 
     RUN_ID = f"{datetime.now(UTC).strftime('%Y-%m-%d_%H-%M-%S')}__{args.mode}_{CHUNKER_VERSION}"
@@ -152,7 +161,13 @@ def evals_main():
         "config": {
             "search": args.mode,
             "chunker_version": CHUNKER_VERSION,
-            "top_k": K,
+            "top_k": TOP_K,
+            # Hybrid only: how deep each list was before fusion, and the RRF constant
+            **(
+                {"candidates_k": args.candidates, "rrf_k": RRF_K}
+                if args.mode == HYBRID_SEARCH
+                else {}
+            ),
         },
         "docs": {"scope": DOCS_SCOPE},
         "evals": {
@@ -175,9 +190,9 @@ def evals_main():
             f.write(json.dumps(overall_summary) + "\n")
 
         step.detail = (
-            f"hit@{K} {avg_data['avg_hit_score']:.3f} | "
-            f"recall@{K} {avg_data['avg_recall_score']:.3f} | "
-            f"MRR@{K} {avg_data['avg_mrr_score']:.3f} | {RUN_ID}"
+            f"hit@{TOP_K} {avg_data['avg_hit_score']:.3f} | "
+            f"recall@{TOP_K} {avg_data['avg_recall_score']:.3f} | "
+            f"MRR@{TOP_K} {avg_data['avg_mrr_score']:.3f} | {RUN_ID}"
         )
 
 

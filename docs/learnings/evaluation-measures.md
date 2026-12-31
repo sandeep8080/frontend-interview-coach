@@ -21,7 +21,7 @@ Some metrics used in this repo are:
    \end{cases}$$
 
 
-Some Learning:
+### Some Learning:
 After the D-003 decision, the chunking strategy was changed to split the file's data at every h2 heading, which resulted in smaller chunks. This change led to an improvement in the search results, with the average Mean Reciprocal Rank (avg_mrr) improving from 0.49 to 0.55. This indicates that the new chunking strategy has positively impacted the retrieval performance of the system.
 
 But when I see the results for each evals, I notice an interesting insight: the metrics for questions Q-011 for the run [24-12-2026](../../evals/results/runs/2026-12-24_20-13-42__bm25_v0.json) are good but after the chunker v1 for the run[26-12-2026](../../evals/results/runs/2026-12-26_20-13-42__bm25_v0.json) it dropped to 0. 
