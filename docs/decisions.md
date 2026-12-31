@@ -89,5 +89,5 @@
 **Context:** The problem questions are mixed of type where we see for some the vector search excels & for some the BM25 search excels. Basically both searches have its props & cons.
 **Decision:** Added a new mode called hybrid search, with a RRF (Reciprocal rank fusion) logic to basically combine & ranked the chunks from both the searches. Skip, HyDE & Re-ranking due to cost constrains.  
 **Alternatives:**
-**Evidence:** Have seen, the improvement in all the metrics. 
-**Revisit:**
+**Evidence:** Have seen, the improvement in all the metrics when candidate@5 but when run with candidate@20, the metrics drops a little as compared with candidate@5 results. The reason is simple RRF add more weight to an avg result in both the searches then, a good result in one. That is why we need a Re-ranker (cross-encoder) step which will filter out such avg chunks and return the relevant chunks.
+**Revisit: If implement a Re-ranker**
