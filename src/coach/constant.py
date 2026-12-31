@@ -1,7 +1,9 @@
 from pathlib import Path
 
-K = 5  # Setting the value of K
-FUSION_K = 60  # For RRF
+# Search sizes
+TOP_K = 5  # results returned by search, and scored by the evals (hit@5, MRR@5)
+CANDIDATES_K = 20  # results each method fetches before hybrid fusion
+RRF_K = 60  # RRF smoothing constant, not a result count: higher = top ranks matter less
 CHUNKER_VERSION = "v1"
 DOCS_SCOPE = "react-docs/learn"
 TEST_DOCS_SCOPE = "react-docs/test"
