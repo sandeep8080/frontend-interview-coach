@@ -2,6 +2,7 @@ import argparse
 import json
 from datetime import UTC, datetime
 
+from coach.answer import get_llm_answers
 from coach.constant import (
     BM25_SEARCH,
     CANDIDATES_K,
@@ -83,17 +84,24 @@ def avg_metrics(data):
     total_hit_score: int = 0
     total_recall_score: int = 0
     total_mrr_score: int = 0
+    refusal_score: int = 0
 
     for value in data:
         total_hit_score += value["eval_metrics"]["hit_metrics"]
         total_recall_score += value["eval_metrics"]["recall_score"]
         total_mrr_score += value["eval_metrics"]["mrr_score"]
+        if (
+            value["question_type"] == "out-of-scope"
+            and value["eval_metrics"]["refusal"]
+        ):
+            refusal_score += 1
 
     # Full precision is stored; round only when displaying
     return {
         "avg_hit_score": total_hit_score / len(data),
         "avg_recall_score": total_recall_score / len(data),
         "avg_mrr_score": total_mrr_score / len(data),
+        "refusal_accuracy": refusal_score / len(data),
     }
 
 
@@ -128,6 +136,8 @@ def evals_main():
     run_summary = {"run_id": RUN_ID, "data": []}
     for number, question in enumerate(questions_list, start=1):
         searched_chunks = engine.search(question["question"])
+        llm_results = get_llm_answers(searched_chunks, question["question"])
+
         progress(number, len(questions_list), question["id"])
 
         # calculating recall@k, hit@k & MRR@k metrics
@@ -142,6 +152,7 @@ def evals_main():
         metric_payload = {
             "question_id": question["id"],
             "question": question["question"],
+            "question_type": question["type"],
             "expected_pages": question["expected_pages"],
             "in_scope_pages": question["in_scope_pages"],
             "retrieved": searched_chunks,
@@ -150,6 +161,7 @@ def evals_main():
                 "hit_metrics": hit_score,
                 "recall_score": recall_score,
                 "mrr_score": mrr_score,
+                "refusal": llm_results["refusal"],
             },
         }
         run_summary["data"].append(metric_payload)
@@ -193,6 +205,7 @@ def evals_main():
             f"hit@{TOP_K} {avg_data['avg_hit_score']:.3f} | "
             f"recall@{TOP_K} {avg_data['avg_recall_score']:.3f} | "
             f"MRR@{TOP_K} {avg_data['avg_mrr_score']:.3f} | {RUN_ID}"
+            f"Refusal Accuracy {avg_data['refusal_accuracy']:.3f} | {RUN_ID}"
         )
 
 
