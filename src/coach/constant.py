@@ -9,9 +9,15 @@ DOCS_SCOPE = "react-docs/learn"
 TEST_DOCS_SCOPE = "react-docs/test"
 EVALS_VERSION = "e2"
 EVALS_SUMMARY_FILE_PATH = "evals/results/summary.jsonl"
+
+# Embedding Model
 EMBEDDING_MODEL = "gemini-embedding-2"
 MODEL_DIMENSIONS = 3072
 EMBED_BATCH_SIZE = 100
+
+# Generation Model
+GENERATION_MODEL = "gemini-3.5-flash-lite"
+
 
 # Directories & File paths
 REPO_ROOT = Path(__file__).resolve().parents[2]
