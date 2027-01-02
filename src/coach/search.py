@@ -16,7 +16,7 @@ from coach.constant import (
     VECTOR_SEARCH,
 )
 from coach.embed import get_embeddings, get_query_embeddings
-from coach.ui import banner, status
+from coach.utils.ui import banner, status
 
 # Extract alphanumeric word tokens, stripping punctuation and whitespace
 TOKEN = re.compile(r"\w+")

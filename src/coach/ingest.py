@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from coach.constant import CHUNKER_VERSION, CHUNKS_FILE, DOCS_SCOPE
-from coach.ui import banner, status
+from coach.utils.ui import banner, status
 
 # TODO for now, I will just read the markdown files from data/react-docs/learn only. Will extent to other directories later.
 docs_dir = Path(f"data/{DOCS_SCOPE}")

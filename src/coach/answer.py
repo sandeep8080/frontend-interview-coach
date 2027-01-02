@@ -6,7 +6,7 @@ from google.genai import types
 
 from coach.constant import CHUNKS_FILE, GENERATION_MODEL, HYBRID_SEARCH
 from coach.search import SearchEngine
-from coach.ui import banner, status
+from coach.utils.ui import banner, status
 
 _client = None
 

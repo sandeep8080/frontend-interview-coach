@@ -11,12 +11,14 @@ from coach.constant import (
     DOCS_SCOPE,
     EVALS_SUMMARY_FILE_PATH,
     EVALS_VERSION,
+    GENERATION_MODEL_RATE_LIMIT,
     HYBRID_SEARCH,
     RRF_K,
     TOP_K,
 )
 from coach.search import SearchEngine
-from coach.ui import banner, progress, status
+from coach.utils.rate_limiter import RateLimiter
+from coach.utils.ui import banner, progress, status
 
 # "learn" when DOCS_SCOPE is "react-docs/learn": the part of react.dev we have ingested
 SCOPE = DOCS_SCOPE.split("react-docs/")[-1]
@@ -152,12 +154,19 @@ def evals_main():
             CHUNKS_FILE, args.mode, candidates_k=args.candidates
         )  # will only loads, the chunks & vectors once
 
+    # Initializing the Rate Limiter
+    limiter = RateLimiter(GENERATION_MODEL_RATE_LIMIT)
+
     RUN_ID = f"{datetime.now(UTC).strftime('%Y-%m-%d_%H-%M-%S')}__{args.mode}_{CHUNKER_VERSION}"
 
     # Step 4.2: Run the filtered evals & cal metrics for Evaluating the search results & capture it for each question
     run_summary = {"run_id": RUN_ID, "data": []}
+    print("\n QUESTION LIST:", [question["id"] for question in questions_list], "\n")
     for number, question in enumerate(questions_list, start=1):
         searched_chunks = engine.search(question["question"])
+
+        # Calling the rate limiter before the generation API call
+        limiter.wait()
         llm_results = get_llm_answers(searched_chunks, question["question"])
 
         progress(number, len(questions_list), question["id"])
