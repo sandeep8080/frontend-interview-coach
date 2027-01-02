@@ -32,9 +32,8 @@ def get_evals():
 
     evaluated = []
     for item in questions:
-        # "out-of-scope" means the docs can't answer it: those are refusal tests for Step 8
         if item["type"] != "answerable":
-            continue
+            evaluated.append({**item, "in_scope_pages": None})
         # Only pages inside the ingested folder can be found right now
         in_scope_pages = [
             url
@@ -43,6 +42,7 @@ def get_evals():
         ]
         if in_scope_pages:
             evaluated.append({**item, "in_scope_pages": in_scope_pages})
+    # print("Function get_Evals:", evaluated, "\n")
     return evaluated
 
 
@@ -59,7 +59,9 @@ def total_relevant_items_from_search(actual_result, search_result):
     return len(retrieved_pages & target_subpaths)
 
 
-def cal_recall(actual_results, search_results):
+def cal_recall(actual_results: list | None, search_results):
+    if actual_results is None:
+        return 0
     total_relevant_items = total_relevant_items_from_search(
         actual_results, search_results
     )
@@ -67,7 +69,10 @@ def cal_recall(actual_results, search_results):
 
 
 # Function to get the position of the first relevant search result
-def first_correct_item_from_search(actual_result, search_result):
+def first_correct_item_from_search(actual_result: list | None, search_result):
+    if actual_result is None:
+        return {"found": 0, "position": 0, "result": ""}
+
     target_subpaths = {url.split("react.dev/")[-1].strip("/") for url in actual_result}
 
     for index, item in enumerate(search_result):
@@ -84,24 +89,41 @@ def avg_metrics(data):
     total_hit_score: int = 0
     total_recall_score: int = 0
     total_mrr_score: int = 0
-    refusal_score: int = 0
+    false_refusals_score: int = 0
 
-    for value in data:
+    # Only cal the evals metrics for `answerable` questions
+    answerable_data = [val for val in data if val["question_type"] == "answerable"]
+    out_of_scope_data = [val for val in data if val["question_type"] == "out-of-scope"]
+
+    # print(
+    #     "\n",
+    #     "ANSWERABLE DATA:",
+    #     [val["eval_metrics"] for val in data if val["question_type"] == "answerable"],
+    #     "\n",
+    # )
+    # print(
+    #     "\n",
+    #     "OUT OF SCOPE DATA:",
+    #     [val["eval_metrics"] for val in data if val["question_type"] == "out-of-scope"],
+    #     "\n",
+    # )
+
+    for value in answerable_data:
         total_hit_score += value["eval_metrics"]["hit_metrics"]
         total_recall_score += value["eval_metrics"]["recall_score"]
         total_mrr_score += value["eval_metrics"]["mrr_score"]
-        if (
-            value["question_type"] == "out-of-scope"
-            and value["eval_metrics"]["refusal"]
-        ):
-            refusal_score += 1
+        if value["eval_metrics"]["refused"]:
+            false_refusals_score += 1
 
     # Full precision is stored; round only when displaying
     return {
-        "avg_hit_score": total_hit_score / len(data),
-        "avg_recall_score": total_recall_score / len(data),
-        "avg_mrr_score": total_mrr_score / len(data),
-        "refusal_accuracy": refusal_score / len(data),
+        "avg_hit_score": total_hit_score / len(answerable_data),
+        "avg_recall_score": total_recall_score / len(answerable_data),
+        "avg_mrr_score": total_mrr_score / len(answerable_data),
+        "avg_false_refusals": false_refusals_score / len(answerable_data),
+        "correct_refusals": sum(
+            [val["eval_metrics"]["refused"] for val in out_of_scope_data]
+        ),
     }
 
 
@@ -142,9 +164,9 @@ def evals_main():
 
         # calculating recall@k, hit@k & MRR@k metrics
         # Score against the pages that can actually be found in the ingested docs
-        recall_score = cal_recall(question["in_scope_pages"], searched_chunks)
+        recall_score = cal_recall(question.get("in_scope_pages"), searched_chunks)
         data = first_correct_item_from_search(
-            question["in_scope_pages"], searched_chunks
+            question.get("in_scope_pages"), searched_chunks
         )
         hit_score = data["found"]
         mrr_score = 1 / data["position"] if data["position"] else 0
@@ -154,14 +176,14 @@ def evals_main():
             "question": question["question"],
             "question_type": question["type"],
             "expected_pages": question["expected_pages"],
-            "in_scope_pages": question["in_scope_pages"],
+            "in_scope_pages": question.get("in_scope_pages"),
             "retrieved": searched_chunks,
             "eval_metrics": {
                 "first_hit_position": data["position"],
                 "hit_metrics": hit_score,
                 "recall_score": recall_score,
                 "mrr_score": mrr_score,
-                "refusal": llm_results["refusal"],
+                "refused": llm_results["refused"],
             },
         }
         run_summary["data"].append(metric_payload)
@@ -202,10 +224,11 @@ def evals_main():
             f.write(json.dumps(overall_summary) + "\n")
 
         step.detail = (
-            f"hit@{TOP_K} {avg_data['avg_hit_score']:.3f} | "
-            f"recall@{TOP_K} {avg_data['avg_recall_score']:.3f} | "
-            f"MRR@{TOP_K} {avg_data['avg_mrr_score']:.3f} | {RUN_ID}"
-            f"Refusal Accuracy {avg_data['refusal_accuracy']:.3f} | {RUN_ID}"
+            f"HIT@{TOP_K} {avg_data['avg_hit_score']:.3f} | "
+            f"RECALL@{TOP_K} {avg_data['avg_recall_score']:.3f} | "
+            f"MRR@{TOP_K} {avg_data['avg_mrr_score']:.3f} | "
+            f"Refusal Accuracy: False refusal {avg_data['avg_false_refusals']:.3f} | "
+            f"Refusal Accuracy: Correct refusal {avg_data['correct_refusals']:.3f} | {RUN_ID}"
         )
 
 

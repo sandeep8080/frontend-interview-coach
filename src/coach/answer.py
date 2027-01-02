@@ -32,19 +32,17 @@ def get_client() -> genai.Client:
     return _client
 
 
-def format_chunks(chunks: list[dict]) -> str:
+def build_user_prompt(chunks: list[dict], question) -> str:
     formatted_chunks = []
     for position, chunk in enumerate(chunks, start=1):
         # print(position, chunk["file_path"], "→", chunk["sub_heading"])
-        heading = chunk["heading"]
-        sub_heading = chunk["sub_heading"]
-        text = chunk["text"]
+        text = chunk["text"].replace("</context", "")
+        header = f"{chunk['heading']} -> {chunk['sub_heading']}"
+        formatted_chunks.append(f"[{position}] {header}\n{text}")
 
-        header = f"{heading} -> {sub_heading}"
-        content = f"Source {position}: {header} text:{text}"
-        formatted_chunks.append(content)
+    context = "\n\n---\n\n".join(formatted_chunks)
 
-    return "\n\n---\n\n".join(formatted_chunks)
+    return f"<context>{context}</context>\n<question>{question}</question>"
 
 
 def generate_answer(
@@ -52,17 +50,11 @@ def generate_answer(
 ) -> types.GenerateContentResponse:
     """Google Generation Model API call to get the output from the generated context for a given query"""
 
-    context = format_chunks(top_k_chunks)
-    user_prompt = f"""
-        Context:{context}
-
-        Question: {query}
-    """
     print("📡 Calling the Google Generation API to get the answer")
     # With system instruction: I can control the role, tone, output text language etc. Based on that I can tune my answer.
     response: types.GenerateContentResponse = get_client().models.generate_content(
         model=GENERATION_MODEL,
-        contents=user_prompt,
+        contents=build_user_prompt(top_k_chunks, query),
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION
             # max_output_tokens=1024,
@@ -82,7 +74,7 @@ def get_llm_answers(results: list, query: str) -> dict:
         # )
         return {
             "answer": answer,
-            "refusal": answer.strip() == REFUSAL_SENTENCE,
+            "refused": answer.strip() == REFUSAL_SENTENCE,
             "prompt_tokens": usage.prompt_token_count,
             "output_tokens": usage.candidates_token_count,
             "total_tokens": usage.total_token_count,
@@ -97,7 +89,7 @@ def main():
     search_mode = HYBRID_SEARCH
     banner(f"Running the ({search_mode.capitalize()}) search")
     # mock_query = "Why does the useEffect run twice in development mode in React?"
-    mock_query = "What is an event loop"
+    mock_query = "What should be the output of `const handleClick = async () => { setCount(count + 1); await Promise.resolve(); setCount((c) => c + 1); setCount(count + 1); }` when the user calls handleClick once?"
 
     with status("Loading the search engine"):
         engine = SearchEngine(CHUNKS_FILE, search_mode)
