@@ -129,7 +129,7 @@ def evals_main():
     # What this run is testing, e.g. uv run evals --mode vector --notes "Run description"
     parser = argparse.ArgumentParser(description="Run the retrieval evals")
     parser.add_argument(
-        "--mode", default=f"{BM25_SEARCH}", help="Please define the search mode"
+        "--mode", default=f"{HYBRID_SEARCH}", help="Please define the search mode"
     )
     parser.add_argument(
         "--candidates",
