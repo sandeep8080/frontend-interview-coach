@@ -63,7 +63,7 @@ def total_relevant_items_from_search(actual_result, search_result):
 
 def cal_recall(actual_results: list | None, search_results):
     if actual_results is None:
-        return 0
+        return None
     total_relevant_items = total_relevant_items_from_search(
         actual_results, search_results
     )
@@ -73,7 +73,7 @@ def cal_recall(actual_results: list | None, search_results):
 # Function to get the position of the first relevant search result
 def first_correct_item_from_search(actual_result: list | None, search_result):
     if actual_result is None:
-        return {"found": 0, "position": 0, "result": ""}
+        return {"found": None, "position": None, "result": None}
 
     target_subpaths = {url.split("react.dev/")[-1].strip("/") for url in actual_result}
 
@@ -97,19 +97,6 @@ def avg_metrics(data):
     answerable_data = [val for val in data if val["question_type"] == "answerable"]
     out_of_scope_data = [val for val in data if val["question_type"] == "out-of-scope"]
 
-    # print(
-    #     "\n",
-    #     "ANSWERABLE DATA:",
-    #     [val["eval_metrics"] for val in data if val["question_type"] == "answerable"],
-    #     "\n",
-    # )
-    # print(
-    #     "\n",
-    #     "OUT OF SCOPE DATA:",
-    #     [val["eval_metrics"] for val in data if val["question_type"] == "out-of-scope"],
-    #     "\n",
-    # )
-
     for value in answerable_data:
         total_hit_score += value["eval_metrics"]["hit_metrics"]
         total_recall_score += value["eval_metrics"]["recall_score"]
@@ -125,7 +112,8 @@ def avg_metrics(data):
         "avg_false_refusals": false_refusals_score / len(answerable_data),
         "correct_refusals": sum(
             [val["eval_metrics"]["refused"] for val in out_of_scope_data]
-        ),
+        )
+        / len(out_of_scope_data),
     }
 
 
