@@ -18,6 +18,9 @@ EMBED_BATCH_SIZE = 100
 # Generation Model
 GENERATION_MODEL = "gemini-3.5-flash-lite"
 GENERATION_MODEL_RATE_LIMIT = 15  # API call per min
+GENERATION_TEMPERATURE = (
+    0  # 0 = nearly the same answer every run, so evals are comparable
+)
 
 
 # Directories & File paths

@@ -4,7 +4,12 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-from coach.constant import CHUNKS_FILE, GENERATION_MODEL, HYBRID_SEARCH
+from coach.constant import (
+    CHUNKS_FILE,
+    GENERATION_MODEL,
+    GENERATION_TEMPERATURE,
+    HYBRID_SEARCH,
+)
 from coach.search import SearchEngine
 from coach.utils.ui import banner, status
 
@@ -56,8 +61,8 @@ def generate_answer(
         model=GENERATION_MODEL,
         contents=build_user_prompt(top_k_chunks, query),
         config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION
-            # max_output_tokens=1024,
+            system_instruction=SYSTEM_INSTRUCTION,
+            temperature=GENERATION_TEMPERATURE,
         ),
     )
     return response

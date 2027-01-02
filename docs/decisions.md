@@ -100,5 +100,5 @@
 
 Also added new metrics in the evals to validate the model response for Refusal Accuracy. 
 **Alternatives:**
-**Evidence:** Not able to run the evals yet, but the model response looks good & the refusal accuracy is also good.
+**Evidence:** Not measured yet (the model was overloaded). To fill in after the first run: false refusals, correct refusals.
 **Revisit:** If need to add a citation validation & metrics to evaluate the citation accuracy.

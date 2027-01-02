@@ -11,7 +11,9 @@ from coach.constant import (
     DOCS_SCOPE,
     EVALS_SUMMARY_FILE_PATH,
     EVALS_VERSION,
+    GENERATION_MODEL,
     GENERATION_MODEL_RATE_LIMIT,
+    GENERATION_TEMPERATURE,
     HYBRID_SEARCH,
     RRF_K,
     TOP_K,
@@ -110,10 +112,13 @@ def avg_metrics(data):
         "avg_recall_score": total_recall_score / len(answerable_data),
         "avg_mrr_score": total_mrr_score / len(answerable_data),
         "avg_false_refusals": false_refusals_score / len(answerable_data),
-        "correct_refusals": sum(
-            [val["eval_metrics"]["refused"] for val in out_of_scope_data]
-        )
-        / len(out_of_scope_data),
+        # None = not calculated (no out-of-scope questions in this eval version)
+        "correct_refusals": (
+            sum(val["eval_metrics"]["refused"] for val in out_of_scope_data)
+            / len(out_of_scope_data)
+            if out_of_scope_data
+            else None
+        ),
     }
 
 
@@ -149,7 +154,6 @@ def evals_main():
 
     # Step 4.2: Run the filtered evals & cal metrics for Evaluating the search results & capture it for each question
     run_summary = {"run_id": RUN_ID, "data": []}
-    print("\n QUESTION LIST:", [question["id"] for question in questions_list], "\n")
     for number, question in enumerate(questions_list, start=1):
         searched_chunks = engine.search(question["question"])
 
@@ -166,7 +170,8 @@ def evals_main():
             question.get("in_scope_pages"), searched_chunks
         )
         hit_score = data["found"]
-        mrr_score = 1 / data["position"] if data["position"] else 0
+        # None stays None (out-of-scope: not calculated), 0 means "not found"
+        mrr_score = 1 / data["position"] if data["position"] else data["position"]
 
         metric_payload = {
             "question_id": question["id"],
@@ -194,6 +199,8 @@ def evals_main():
             "search": args.mode,
             "chunker_version": CHUNKER_VERSION,
             "top_k": TOP_K,
+            "generation_model": GENERATION_MODEL,
+            "temperature": GENERATION_TEMPERATURE,
             # Hybrid only: how deep each list was before fusion, and the RRF constant
             **(
                 {"candidates_k": args.candidates, "rrf_k": RRF_K}
@@ -204,7 +211,12 @@ def evals_main():
         "docs": {"scope": DOCS_SCOPE},
         "evals": {
             "version": EVALS_VERSION,
-            "answerable_questions": len(questions_list),
+            "answerable_questions": sum(
+                q["type"] == "answerable" for q in questions_list
+            ),
+            "out_of_scope_questions": sum(
+                q["type"] == "out-of-scope" for q in questions_list
+            ),
         },
         "metrics": avg_data,
         "notes": args.notes,
@@ -221,12 +233,14 @@ def evals_main():
         with open(EVALS_SUMMARY_FILE_PATH, "a", encoding="utf-8") as f:
             f.write(json.dumps(overall_summary) + "\n")
 
+        correct_refusals = avg_data["correct_refusals"]
         step.detail = (
             f"HIT@{TOP_K} {avg_data['avg_hit_score']:.3f} | "
             f"RECALL@{TOP_K} {avg_data['avg_recall_score']:.3f} | "
             f"MRR@{TOP_K} {avg_data['avg_mrr_score']:.3f} | "
-            f"Refusal Accuracy: False refusal {avg_data['avg_false_refusals']:.3f} | "
-            f"Refusal Accuracy: Correct refusal {avg_data['correct_refusals']:.3f} | {RUN_ID}"
+            f"False refusals {avg_data['avg_false_refusals']:.3f} | "
+            f"Correct refusals {'n/a' if correct_refusals is None else f'{correct_refusals:.3f}'} | "
+            f"{RUN_ID}"
         )
 
 
