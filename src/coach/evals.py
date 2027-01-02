@@ -182,6 +182,7 @@ def evals_main():
                 "mrr_score": mrr_score,
                 "refused": llm_results["refused"],
             },
+            "llm_results": llm_results,
         }
         run_summary["data"].append(metric_payload)
 
