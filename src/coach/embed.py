@@ -22,7 +22,7 @@ from coach.constant import (
     QUERY_FORMAT,
     VECTORS_PATH,
 )
-from coach.ui import banner, progress, status
+from coach.utils.ui import banner, progress, status
 
 # Rate limits (429) and temporary server errors (5xx) are worth a retry; anything else is a real bug
 RETRYABLE = {429, 500, 502, 503, 504}

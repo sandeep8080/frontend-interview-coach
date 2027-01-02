@@ -1,6 +1,6 @@
 import pytest
 
-from coach.ui import banner, progress, status
+from coach.utils.ui import banner, progress, status
 
 
 class TestBannerAndProgress:
